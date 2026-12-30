@@ -137,8 +137,21 @@ http.createServer(async(req,res)=>{const u=new URL(req.url,'http://x');
     gatewayProviders:PROVIDERS.filter(p=>gateway(p)),
     database:'SQLite on Sprite disk',checkpoints:'sprite-env managed',started:BOOT})}
   if(u.pathname==='/api/ask'&&req.method==='POST'){if(!rateOk(req,'ask',60))return json(res,429,{error:'rate limit — wait a minute'});
-   const b=await body(req);
-   return json(res,200,{answer:answerQuestion(String(b.q||'').slice(0,300),all()),voice:'text answer; browser voice fallback in UI, Deepgram only via connector when configured'})}
+   const b=await body(req),q=String(b.q||'').slice(0,300),ledger=all();
+   const rule=answerQuestion(q,ledger);
+   // OpenRouter brain via connector when configured: grounded ONLY in the ledger
+   // + rule answer; any failure falls back to the rule answer, labelled.
+   const base=gateway('openrouter');
+   if(base){try{const r=await fetch(base.replace(/\/$/,'')+'/api/v1/chat/completions',{method:'POST',
+      headers:{'content-type':'application/json'},signal:AbortSignal.timeout(20000),
+      body:JSON.stringify({model:process.env.MUNSHI_MODEL||'openai/gpt-4o-mini',max_tokens:160,messages:[
+       {role:'system',content:'You are Munshi, a submission-readiness clerk. Answer in the language of the question (Hindi/Devanagari if Hindi), max 3 short sentences, ONLY from this ledger JSON. Never invent deadlines or items. Ledger: '+JSON.stringify(ledger.map(d=>({title:d.title,due:d.due,items:d.items.map(i=>({label:i.label,status:i.status}))})))},
+       {role:'user',content:q}]})});
+     if(r.ok){const d=await r.json();const txt=d.choices?.[0]?.message?.content?.trim();
+      if(txt)return json(res,200,{answer:txt,brain:'OpenRouter via Sprites connector gateway (no key on box)',ruleAnswer:rule})}
+    }catch{/* fall through to rule answer */}}
+   return json(res,200,{answer:rule,brain:'rule-based ledger answer (OpenRouter connector not configured or unavailable)',
+    voice:gateway('deepgram')?'Deepgram via connector':'browser voice fallback; Deepgram only via connector when configured'})}
   if(u.pathname==='/api/speak'&&req.method==='POST'){if(!rateOk(req,'speak',30))return json(res,429,{error:'rate limit — wait a minute'});
    const b=await body(req),text=String(b.text||'').slice(0,400);
    if(!text)return json(res,400,{error:'text required'});

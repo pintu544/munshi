@@ -68,3 +68,9 @@ Code: https://github.com/pintu544/munshi
 - Test every filed link (repo, live URL, post) and report exact confirmation.
 - Destroy the Sprite after judging (winners by email 4–7 Jan) to avoid billing; keep repo.
 - Do not claim Pinecone/Deepgram — not configured; UI labels them unavailable.
+
+## Win-first notes (30 Dec night)
+- Judges = Box ($1,500), Pinecone (AirPods), Deepgram (Startup Program), WorkOS (StopWatch). Top competitors seen (Shelf Elf, Shepherd Night Patrol) run 4–6 connectors incl. all partners + sweater mode. Munshi today: GitHub + Box live.
+- Highest-value Pintu step (10 min, dashboard): connect **Deepgram** (key already in Doppler as DEEPGRAM_API_KEY — copy from Doppler UI, never chat) at https://fly.io/dashboard/pintu-kumar-661/sprites/connectors/new?type=deepgram&sprite=munshi and **OpenRouter** (key in Doppler) via Connectors → Add, grant munshi* both. Code auto-discovers on restart: Deepgram speaks answers, OpenRouter brain answers grounded in ledger. That makes 4 connectors.
+- Box proof strengthened: 4 docs in root incl. munshi-submission-pack.txt uploaded via connector (201), rules doc read back as citation.
+- Demo must show: Next-action strip → ask Hindi → audit evidence LIVE → keys NONE → snapshot/scramble/undo → sweater. Record 1 Jan, post tagging @flydotio, submit before 2 Jan 13:29 IST on Pintu go.
