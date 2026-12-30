@@ -26,3 +26,13 @@ Upload app, `node server.mjs` as service, set `MUNSHI_GATEWAY_*` from `sprite-en
 - Connectors connected + granted munshi*: GitHub pintuskumar (repo, read:org), Box PINTU KUMAR (root_readwrite). Gateway verified inside Sprite, no Authorization header: GitHub /user 200 login pintuskumar; Box folders/0/items 200, /api/probe box live 200.
 - Munshi deployed to /home/sprite/munshi, service `munshi` (node server.mjs, http-port 8080, restart always), gateway env set, local HTTP 200, /api/health ok, keysOnBox NONE, checkpoint created. Tests pass inside Sprite.
 - GO: ≥2 connectors live incl. partner Box.
+
+## Update 30 Dec 2026 ~22:59 IST — URL public
+- Pintu saved unrestricted `FLY_TOKEN` in Doppler muse/dev; used via env only, never printed.
+- `sprite -o pintu-kumar-661 config update --url-auth public munshi` → Updated munshi. Config now `url-auth: public`; info Auth: public, URL https://munshi-cattr.sprites.app.
+- Unauthenticated verify: `GET /` → 200 (Munshi HTML), `GET /api/health` → 200 `{"ok":true,"app":"munshi",...}`.
+
+## Domain munshiagent.xyz — 30 Dec 2026 ~23:10 IST
+- Pintu bought munshiagent.xyz; Cloudflare zone d13710fed4f4474abeed3e5fb7c8cb97 (account 6b03dd6225e1bc4f62f003e1ed1c2f3a), status pending, NS brynne/louis.ns.cloudflare.com, original parking1/2.gen.xyz.
+- Sprites has no native custom domains; Host-header origin rule is Enterprise-only (API: not entitled). Workaround: Worker `munshi-proxy` reverse-proxies to https://munshi-cattr.sprites.app (path/query/method/body preserved, redirects rewritten). Routes munshiagent.xyz/* + www.munshiagent.xyz/* live. Proxied CNAME @ + www -> munshi-cattr.sprites.app created. SSL mode full.
+- Verify 23:10 IST: Sprite /api/health 200 ok. munshiagent.xyz still NXDOMAIN in Cloudflare + Google DoH (registry not yet delegated) — Pintu must confirm registrar nameservers are brynne/louis.ns.cloudflare.com; once zone activates, https://munshiagent.xyz should serve Munshi via Worker. Re-verify then.

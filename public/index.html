@@ -11,7 +11,8 @@ h1 small{display:block;font-size:13.5px;font-weight:normal;opacity:.88;margin-to
 .pill{border:1px solid var(--brass);color:var(--paper);border-radius:999px;padding:6px 12px;font-size:13px}
 .pill b{color:#7ee2a8}
 button{background:var(--brass);color:#1d2a20;border:0;padding:9px 14px;border-radius:8px;cursor:pointer;font-weight:bold;font-family:inherit}
-button:hover{filter:brightness(1.08)}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:hover{filter:brightness(1.08)}button:focus-visible,input:focus-visible,.due:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.verified{color:var(--green);font-size:12px;font-weight:bold}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 main{display:grid;grid-template-columns:320px 1fr 350px;gap:16px;padding:18px;max-width:1440px;margin:0 auto}
 @media(max-width:1000px){main{grid-template-columns:1fr}}
 .card{background:linear-gradient(var(--paper2),var(--paper));color:var(--ink);border-radius:12px;padding:18px;box-shadow:0 6px 24px #0007;border-top:4px solid var(--brass)}
@@ -48,6 +49,7 @@ body.sweater h1{color:#ffe600;text-shadow:3px 3px #f0f}body.sweater .lights{disp
 <header>
 <h1>Munshi <span class="dev">मुंशी</span><small>Submission-readiness clerk · lives on a Fly Sprite · provider keys never on the box</small></h1>
 <div class="head-right"><span class="pill" id="status">waking the Sprite…</span>
+<button class="ghost" id="lockBtn" onclick="unlock()" style="color:var(--paper);border-color:var(--brass)">Unlock edits</button>
 <button onclick="document.body.classList.toggle('sweater')">Ugly Sweater mode</button></div>
 </header>
 <div class="lights" aria-hidden="true"><i style="background:#ff3b30"></i><i style="background:#34c759"></i><i style="background:#ffcc00"></i><i style="background:#ff3b30"></i><i style="background:#34c759"></i><i style="background:#ffcc00"></i><i style="background:#ff3b30"></i><i style="background:#34c759"></i></div>
@@ -57,7 +59,8 @@ body.sweater h1{color:#ffe600;text-shadow:3px 3px #f0f}body.sweater .lights{disp
 <input id="t" placeholder="Title, e.g. Hackathon submission">
 <input id="due" type="datetime-local" style="width:100%;padding:10px;border-radius:8px;border:1px solid #b7a97f;margin:5px 0;font-family:inherit;background:#fff">
 <input id="repo" placeholder="GitHub repo URL (optional)">
-<button onclick="add()">Add deadline</button></section>
+<button onclick="add()">Add deadline</button>
+<p style="font-size:12.5px;color:var(--muted)">Public page is read-only. Edits need the admin PIN (Unlock edits, top right).</p></section>
 
 <section class="card"><h2 id="auditTitle">Readiness audit</h2><div id="audit">Pick a deadline from the ledger.</div></section>
 
@@ -82,10 +85,14 @@ body.sweater h1{color:#ffe600;text-shadow:3px 3px #f0f}body.sweater .lights{disp
 let cur=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function j(u,o){const r=await fetch(u,o);return r.json()}
+const pin=()=>sessionStorage.getItem('munshiPin')||'';
+function unlock(){const v=prompt('Admin PIN (owner only)');if(v){sessionStorage.setItem('munshiPin',v);$('lockBtn').textContent='Edits unlocked';$('ans').textContent='Edits unlocked for this browser session.'}}
+async function j(u,o={}){o.headers={...(o.headers||{}),'x-munshi-pin':pin()};const r=await fetch(u,o);const d=await r.json().catch(()=>({}));
+ if(r.status===401||r.status===403){$('ans').textContent='Locked: '+(d.error||'admin PIN required')+'. Tap Unlock edits (top right).'}
+ return d}
 function when(iso){const d=new Date(iso),ms=d-Date.now(),abs=Math.abs(ms),h=Math.floor(abs/36e5),dd=Math.floor(h/24);
  const rel=(dd>=1?dd+'d '+(h%24)+'h':h+'h '+Math.floor(abs%36e5/6e4)+'m');
- return d.toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})+' · '+(ms>=0?'in '+rel:rel+' overdue')}
+ return d.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})+' IST · '+(ms>=0?'in '+rel:rel+' overdue')}
 async function load(){const ds=await j('/api/deadlines');
  $('status').innerHTML='Sprite <b>awake</b> · '+new Date().toLocaleTimeString('en-IN');
  $('list').innerHTML=ds.map(d=>`<div class="due ${d.id===cur?'active':''}" onclick="audit(${d.id})"><b>${esc(d.title)}</b>
@@ -96,9 +103,10 @@ async function load(){const ds=await j('/api/deadlines');
  const p=await j('/api/proof');
  $('proof').innerHTML=
   `<div class="kv"><span>Provider keys on this box</span><b class="none">${esc(Array.isArray(p.keysOnBox)?p.keysOnBox.join(', '):p.keysOnBox)}</b></div>
-   <div class="kv"><span>Database</span><b>SQLite on Sprite disk</b></div>
-   <div class="kv"><span>Checkpoints</span><b>${esc(Array.isArray(p.spriteCheckpoints)?p.spriteCheckpoints.join(', '):p.spriteCheckpoints)}</b></div>
-   <div class="kv"><span>Gateway env present</span><b>${p.envNames.filter(n=>n.startsWith('MUNSHI_GATEWAY')).map(n=>n.replace('MUNSHI_GATEWAY_','')).join(', ')||'none'}</b></div>`;
+   <div class="kv"><span>Database</span><b>${esc(p.database)}</b></div>
+   <div class="kv"><span>Checkpoints</span><b>${esc(p.checkpoints)}</b></div>
+   <div class="kv"><span>Gateway connectors</span><b>${esc((p.gatewayProviders||[]).join(', ')||'none')}</b></div>
+   <div class="kv"><span>Public writes</span><b>locked (admin PIN)</b></div>`;
  const c=await j('/api/connectors');
  $('conn').innerHTML=Object.entries(c.providers).map(([k,v])=>
   `<span class="chip ${v.configured?'on':'off'}">${esc(k)} · ${v.configured?'connector configured':'unavailable'}</span>`).join('');}
@@ -114,11 +122,11 @@ async function audit(id,keep){cur=id;const a=await j('/api/audit?id='+id);
   `<div class="when" style="color:var(--muted)">Due ${when(a.deadline.due)}${a.deadline.repo?` · <a href="${esc(a.deadline.repo)}" target="_blank" rel="noopener">repo</a>`:''}${a.deadline.live?` · <a href="${esc(a.deadline.live)}" target="_blank" rel="noopener">live site</a>`:''}</div>
    <div class="bar"><i style="width:${a.readiness}%"></i></div>`+
   a.deadline.items.map(i=>`<div class="item"><input type="checkbox" ${i.status==='done'?'checked':''} onchange="toggle(${i.id},this.checked)" aria-label="${esc(i.label)}">
-   <div class="lbl">${esc(i.label)}${i.citation?`<div class="rule">Rule: ${esc(i.citation)}</div>`:''}</div>
+   <div class="lbl">${esc(i.label)}${i.evidenceVerified===true?' <span class="verified">evidence checked live</span>':i.evidenceVerified===false?' <span class="stamp">evidence not live</span>':''}${i.citation?`<div class="rule">Rule: ${esc(i.citation)}</div>`:''}</div>
    ${i.status==='done'?'<span class="done">DONE</span>':'<span class="stamp">MISSING</span>'}</div>`).join('')+
   `<h3>Evidence, checked live</h3><div class="ev">`+
   evBox('GitHub',gh,gh.repo?`<div><b>${esc(gh.repo)}</b> · ${gh.public?'public':'private'}</div>${gh.description?`<div>${esc(gh.description)}</div>`:''}${gh.homepage?`<div>Homepage: ${esc(gh.homepage)}</div>`:''}`:'')+
-  evBox('Box (partner)',box,box.items?`<div>${box.total} item(s) in root folder:</div><ul>${box.items.slice(0,6).map(x=>`<li>${esc(x.name)} <span style="color:var(--muted)">(${esc(x.type)})</span></li>`).join('')||'<li>empty — add rules docs here</li>'}</ul>`:'')+
+  evBox('Box (partner)',box,box.items?`<div>${box.total} item(s) in root folder:</div><ul>${box.items.slice(0,6).map(x=>`<li>${esc(x.name)} <span style="color:var(--muted)">(${esc(x.type)})</span></li>`).join('')||'<li>empty — add rules docs here</li>'}</ul>${box.citation?`<div style="margin-top:6px"><b>Read back:</b> ${esc(box.citation.name)} — “${esc(box.citation.excerpt)}…”</div>`:''}`:'')+
   evBox('Live site',live,live.url?`<div>${esc(live.url)}${live.status?' · HTTP '+live.status:''}</div>`:'')+
   evBox('Voice / memory', {state:'unavailable',via:'Deepgram + Pinecone connectors not configured on this Sprite yet'},'<div>Browser voice fallback only. Nothing simulated.</div>')+
   `</div>`;}
@@ -128,12 +136,12 @@ async function add(){if(!$('t').value||!$('due').value){alert('Title and due dat
  $('t').value=$('repo').value='';load()}
 async function ask(){const q=$('q').value;const r=await j('/api/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({q})});
  $('ans').textContent=r.answer;
- try{const u=new SpeechSynthesisUtterance(r.answer);u.lang=/kya|bacha|hai/i.test(q)?'hi-IN':'en-IN';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+ try{const u=new SpeechSynthesisUtterance(r.answer);u.lang=/[\u0900-\u097F]|kya|bacha|hai/i.test(q)?'hi-IN':'en-IN';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 function voice(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!R){$('ans').textContent='Voice input is not supported in this browser — type instead. Deepgram will come via its connector, not a fake.';return}
  const r=new R();r.lang='hi-IN';r.onresult=e=>{$('q').value=e.results[0][0].transcript;ask()};r.start()}
-async function snap(){const r=await j('/api/snapshot',{method:'POST'});$('ans').textContent='Snapshot #'+r.id+' saved. Now scramble the checklist, then undo.'}
-async function scramble(){await j('/api/scramble',{method:'POST'});load();$('ans').textContent='Checklist scrambled — everything MISSING. Hit Undo / restore.'}
+async function snap(){const r=await j('/api/snapshot',{method:'POST'});if(r.id)$('ans').textContent='Snapshot #'+r.id+' saved. Now scramble the checklist, then undo.'}
+async function scramble(){const r=await j('/api/scramble',{method:'POST'});if(r.ok){load();$('ans').textContent='Scrambled (auto-snapshot #'+r.snapshotId+' taken first). Hit Undo / restore.'}}
 async function restore(){const r=await j('/api/restore',{method:'POST'});load();$('ans').textContent=r.ok?'Restored from snapshot #'+r.restoredSnapshot+'. Munshi remembers.':'No snapshot yet — take one first.'}
 load().catch(e=>{$('status').textContent='Sprite waking… retry in a few seconds'});
 </script></body></html>

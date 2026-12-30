@@ -5,9 +5,10 @@ Form: Google Form linked from https://fly.io/hackmas/ (code link + demo + 1–2 
 Rule: share first — post on X/LinkedIn with short demo, tag **@flydotio**.
 
 ## Before recording (checklist)
-- [ ] Pintu toggles Sprite URL auth to **public** (Fly dashboard → Sprites → munshi) — scoped token cannot.
+- [x] Sprite URL is **public** (verified 30 Dec 2026, unauthenticated 200).
+- [ ] Unlock edits with the admin PIN Muse gives you (top right → Unlock edits) before the snapshot/scramble demo — public page is read-only.
 - [ ] Open https://munshi-cattr.sprites.app once to wake it; confirm GitHub + Box evidence show LIVE.
-- [ ] Optional (1 min, Box web): drag 1–2 real rules docs into Box root so the Box panel shows named docs. Verified 30 Dec: Box connector upload endpoint returns 403 'endpoint is not supported by the Box connector' — reads are live, writes are not; do not claim upload.
+- [x] Box root populated with real rules docs via connector upload (`/upload/files/content` gateway path); Munshi reads one back as a citation in the audit panel.
 - [ ] Record screen + own voice, target **90 seconds**, landscape for X/LinkedIn.
 
 ## Demo script (own voice, ~90s)
@@ -21,7 +22,7 @@ Rule: share first — post on X/LinkedIn with short demo, tag **@flydotio**.
 4. **No keys on the box (0:55)** — Scroll to Snow-globe proof.
    "The Sprite holds no GitHub token and no Box key. The connector gateway holds them; my app sends no Authorization header at all. Keys on box: NONE. Connectors I have not configured say 'unavailable' — nothing is faked."
 5. **Checkpoint undo (1:10)** — Snapshot → Scramble → Undo.
-   "Snapshot, scramble the whole checklist… and undo. The ledger lives on the Sprite disk and survives sleep and wake."
+   "Snapshot, scramble the whole checklist — it auto-snapshots first, so nothing can be lost — and undo. The ledger lives on the Sprite disk and survives sleep and wake."
 6. **Sweater + close (1:25)** — Toggle Ugly Sweater mode.
    "And yes — Ugly Sweater mode. Munshi, built for Hack-mas on a Sprite. Dhanyavaad!"
    *End on sweater UI + URL visible.*

@@ -29,7 +29,7 @@ Browser ──HTTPS──▶ Sprite "munshi" (org pintu-kumar-661)
   `MUNSHI_GATEWAY_BOX`), discovered inside the Sprite with
   `sprite-env connectors find <provider>`.
 - `/api/proof` shows the snow-globe panel: provider keys on box = **NONE**,
-  gateway env present, checkpoint state.
+  gateway connectors present, boot time. No env dump, no DB path.
 - Connectors that are not configured (Pinecone, Deepgram, OpenRouter,
   WorkOS) are labelled **unavailable** in the UI and API. Nothing is
   simulated. Voice today is the browser's speech, labelled as such;
@@ -54,7 +54,7 @@ Node ≥ 22, zero dependencies (uses built-in `node:sqlite`).
 
 ```bash
 node server.mjs          # PORT env, default 8080; DB munshi.db (MUNSHI_DB to override)
-node --test              # 6 tests
+node --test              # 10 tests
 node scripts/probe.mjs   # Slice-0 connector probe, run inside a Sprite
 ```
 
@@ -67,13 +67,18 @@ set `MUNSHI_GATEWAY_*` from `sprite-env connectors find`, restart.
 | Route | What |
 |---|---|
 | `GET /api/health` | liveness |
-| `GET/POST /api/deadlines` | ledger (with readiness %) |
+| `GET /api/deadlines` · `POST` (admin PIN) | ledger (with readiness %); public page is read-only |
 | `GET /api/audit?id=` | checklist + live GitHub/Box/live-site evidence |
 | `GET /api/box` | Box root items via connector gateway |
 | `GET /api/connectors` | configured vs unavailable, honestly |
 | `GET /api/proof` | keys-on-box proof panel data |
 | `POST /api/ask` | "kya bacha hai?" → spoken-ready answer |
-| `POST /api/snapshot` · `/api/scramble` · `/api/restore` | checkpoint-undo demo |
+| `POST /api/snapshot` · `/api/scramble` · `/api/restore` (admin PIN) | checkpoint-undo demo; scramble auto-snapshots first |
+| `GET /api/probe?provider=` | connector status only — provider bodies are never returned |
+
+Writes require header `x-munshi-pin` matching `MUNSHI_ADMIN_PIN_HASH`
+(sha256 of the PIN) in the service env; with no hash configured, writes are
+locked entirely. Stored repo/live URLs must be public https (SSRF guard).
 
 ## Honest limits
 

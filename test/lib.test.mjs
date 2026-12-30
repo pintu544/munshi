@@ -1,9 +1,21 @@
 import test from 'node:test';import assert from 'node:assert';
-import {readiness,missing,answerQuestion,parseRepo,keyEnvNames} from '../lib.mjs';
+import {readiness,missing,answerQuestion,parseRepo,keyEnvNames,relDue,fmtDue,esc,validPublicUrl,pinHash,pinOk,isHindi} from '../lib.mjs';
 test('readiness',()=>{assert.equal(readiness([{status:'done'},{status:'missing'}]),50);assert.equal(readiness([]),0)});
-test('missing+answer hindi',()=>{const a=answerQuestion('kya bacha hai',[{title:'X',due:'2027-01-01',items:[{label:'video',status:'missing'}]}]);assert.match(a,/bacha/);assert.match(a,/video/)});
+test('hindi answer short + Devanagari',()=>{const a=answerQuestion('kya bacha hai',[{title:'X',due:'2027-01-01',items:[{label:'video',status:'missing'}]}]);
+ assert.match(a,/बचा है/);assert.match(a,/video/);assert.ok(a.split(/\s+/).length<30,a)});
+test('devanagari question triggers hindi',()=>{assert.equal(isHindi('क्या बचा है?'),true);
+ assert.match(answerQuestion('क्या बचा है?',[{title:'X',due:'2027-01-01',items:[]}]),/तैयार/)});
+test('english answer nearest only',()=>{const a=answerQuestion('what is left',[
+ {title:'Later',due:'2027-02-01',items:[{label:'b',status:'missing'}]},
+ {title:'Soon',due:'2027-01-01',items:[{label:'a',status:'missing'}]}]);
+ assert.match(a,/Soon/);assert.doesNotMatch(a,/Later/)});
 test('repo parse',()=>{assert.deepEqual(parseRepo('https://github.com/pintu544/incident-copilot'),{owner:'pintu544',repo:'incident-copilot'})});
 test('key names only',()=>{assert.deepEqual(keyEnvNames({FOO_KEY:'x',PATH:'/bin'}),['FOO_KEY'])});
-import {relDue,fmtDue,esc} from '../lib.mjs';
 test('relative due',()=>{assert.match(relDue('2027-01-02T00:00:00Z',new Date('2027-01-01T00:00:00Z')),/in 1d/);assert.match(relDue('2026-12-31T00:00:00Z',new Date('2027-01-01T00:00:00Z')),/overdue/)});
 test('fmt + esc',()=>{assert.match(fmtDue('2027-01-01T10:29:00+05:30'),/IST/);assert.equal(esc('<b>"x"</b>'),'&lt;b&gt;&quot;x&quot;&lt;/b&gt;')});
+test('public url guard (SSRF)',()=>{assert.equal(validPublicUrl('https://example.com/x'),true);
+ for(const bad of['http://example.com','https://localhost/x','https://127.0.0.1/x','https://10.0.0.5/x',
+  'https://192.168.1.1/x','https://169.254.169.254/latest','https://foo.internal/x','not a url'])
+  assert.equal(validPublicUrl(bad),false,bad)});
+test('pin hash check',()=>{const h=pinHash('123456');assert.equal(pinOk('123456',h),true);
+ assert.equal(pinOk('000000',h),false);assert.equal(pinOk('',h),false);assert.equal(pinOk('123456',''),false)});
