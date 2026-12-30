@@ -21,7 +21,7 @@ test('pin hash check',()=>{const h=pinHash('123456');assert.equal(pinOk('123456'
  assert.equal(pinOk('000000',h),false);assert.equal(pinOk('',h),false);assert.equal(pinOk('123456',''),false)});
 const DL=[{title:'SignBridge submission',due:'2027-01-01T10:29:00+05:30',items:[{label:'video',status:'missing'}]},
  {title:'Fly Hack-mas Munshi',due:'2027-01-02T13:29:00+05:30',items:[{label:'post',status:'missing'},{label:'sprite',status:'done'}]}];
-test('named deadline answer',()=>{const a=answerQuestion('Munshi ka kya bacha hai',DL);
+test('named deadline answer',()=>{const a=answerQuestion('Hack-mas ka kya bacha hai',DL);
  assert.match(a,/Fly Hack-mas/);assert.match(a,/post/);assert.doesNotMatch(a,/video/)});
 test('sab summary',()=>{const a=answerQuestion('sab batao',DL);
  assert.match(a,/कुल 2/);assert.match(a,/SignBridge/);assert.match(a,/Hack-mas/)});
@@ -29,3 +29,4 @@ test('overdue flagged',()=>{assert.match(answerQuestion('what is left',DL,new Da
 test('nextAction',()=>{const n=nextAction(DL,new Date('2026-12-30'));
  assert.equal(n.action,'video');assert.equal(n.missingCount,1);assert.equal(n.overdue,false);
  assert.equal(nextAction([{title:'X',due:'2027-01-01',items:[{label:'a',status:'done'}]}]),null)});
+test('default munshi ask = nearest, not Hack-mas title match',()=>{const a=answerQuestion('Munshi, kya bacha hai?',DL);assert.match(a,/SignBridge/)});

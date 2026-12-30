@@ -21,7 +21,7 @@ Rule: share first — post on X/LinkedIn with short demo, tag **@flydotio**.
    *Point at GitHub LIVE + Box LIVE boxes.*
 4. **No keys on the box (0:55)** — Scroll to Snow-globe proof.
    "The Sprite holds no GitHub token and no Box key. The connector gateway holds them; my app sends no Authorization header at all. Keys on box: NONE. Connectors I have not configured say 'unavailable' — nothing is faked."
-5. **Checkpoint undo (1:10)** — Snapshot → Scramble → Undo.
+5. **Checklist snapshot restore (1:10)** — Snapshot → Scramble → Undo.
    "Snapshot, scramble the whole checklist — it auto-snapshots first, so nothing can be lost — and undo. The ledger lives on the Sprite disk and survives sleep and wake."
 6. **Sweater + close (1:25)** — Toggle Ugly Sweater mode.
    "And yes — Ugly Sweater mode. Munshi, built for Hack-mas on a Sprite. Dhanyavaad!"

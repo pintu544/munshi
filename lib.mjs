@@ -19,7 +19,8 @@ export function answerQuestion(q,deadlines,now=new Date()){
  const sorted=[...deadlines].sort((a,b)=>new Date(a.due)-new Date(b.due));
  if(!sorted.length)return hindi?'अभी कोई deadline नहीं है।':'No deadlines yet.';
  // Named deadline wins: "signbridge ka kya bacha hai?" answers about SignBridge.
- const words=String(q||'').toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>3);
+ const words=String(q||'').toLowerCase().split(/[^a-z0-9]+/)
+  .filter(w=>w.length>3&&!['munshi','submission','hackathon','kya','bacha','batao'].includes(w));
  const named=sorted.find(d=>words.some(w=>d.title.toLowerCase().includes(w)));
  // "sab / all / total" -> one-line summary of every open deadline.
  if(!named&&/\b(sab|all|total|saare|sare)\b/i.test(q||'')){

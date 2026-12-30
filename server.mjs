@@ -46,9 +46,11 @@ async function boxEvidence(title=''){const g=await gw('box','/2.0/folders/0/item
   items:entries.map(e=>({name:e.name,type:e.type,modifiedAt:e.modified_at||null})),total:(g.body&&g.body.total_count)??entries.length};
  // Read the first small text rules doc back through the connector as a citation.
  const docs=entries.filter(e=>e.type==='file'&&/\.(txt|md)$/i.test(e.name||''));
- const kw=String(title).toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>3);
- const doc=docs.find(e=>kw.some(w=>e.name.toLowerCase().includes(w)))||docs[0];
- if(doc){const c=await gw('box',`/2.0/files/${doc.id}/content`);
+ const kw=String(title).toLowerCase().split(/[^a-z0-9]+/)
+  .filter(w=>w.length>3&&!['submission','hackathon','munshi','fly'].includes(w));
+ const doc=docs.map(e=>({e,n:kw.filter(w=>e.name.toLowerCase().includes(w)).length}))
+  .sort((a,b)=>b.n-a.n)[0]?.e||docs[0];
+ if(doc&&/(rules|brief|requirements)/i.test(doc.name)){const c=await gw('box',`/2.0/files/${doc.id}/content`);
   if(c.ok&&typeof c.body==='string')out.citation={name:doc.name,excerpt:c.body.replace(/\s+/g,' ').trim().slice(0,240)}}
  return out}
 function all(){return db.prepare('SELECT * FROM deadlines ORDER BY due').all().map(d=>({...d,items:db.prepare('SELECT * FROM items WHERE deadline_id=?').all(d.id)}))}
@@ -118,7 +120,7 @@ http.createServer(async(req,res)=>{const u=new URL(req.url,'http://x');
    // Tie stamps to live evidence where a machine check exists; the rest stay manual stamps.
    const connectorLive=[gh,box].some(e=>e.state==='live'&&/gateway/.test(e.via||''));
    for(const i of d.items){i.evidenceVerified=
-     i.label==='Runs on Sprite'?true:
+     i.label==='Runs on Sprite'?(!!gateway('github')||!!gateway('box')):
      i.label==='At least 1 connector live'?connectorLive:
      i.label==='Public repo'?(gh.state==='live'&&gh.public===true):
      i.label==='Live demo'?live.state==='live':null}
