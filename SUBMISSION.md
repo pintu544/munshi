@@ -7,7 +7,7 @@ Rule: share first — post on X/LinkedIn with short demo, tag **@flydotio**.
 ## Before recording (checklist)
 - [ ] Pintu toggles Sprite URL auth to **public** (Fly dashboard → Sprites → munshi) — scoped token cannot.
 - [ ] Open https://munshi-cattr.sprites.app once to wake it; confirm GitHub + Box evidence show LIVE.
-- [ ] Optional: put 1–2 real rules PDFs in Box root so the Box panel shows named docs, not an empty folder.
+- [ ] Optional (1 min, Box web): drag 1–2 real rules docs into Box root so the Box panel shows named docs. Verified 30 Dec: Box connector upload endpoint returns 403 'endpoint is not supported by the Box connector' — reads are live, writes are not; do not claim upload.
 - [ ] Record screen + own voice, target **90 seconds**, landscape for X/LinkedIn.
 
 ## Demo script (own voice, ~90s)
