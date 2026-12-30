@@ -130,7 +130,7 @@ http.createServer(async(req,res)=>{const u=new URL(req.url,'http://x');
    return json(res,200,{providers:out,note:'Gateway base URLs come from sprite-env connectors find <provider> inside the Sprite. App sends no Authorization header.'})}
   if(u.pathname==='/api/probe'){if(!rateOk(req,'probe',30))return json(res,429,{error:'rate limit — wait a minute'});
    const p=u.searchParams.get('provider')||'github';
-   const paths={github:'/user',box:'/2.0/folders/0/items?limit=1',pinecone:'/indexes',deepgram:'/v1/projects',openrouter:'/api/v1/auth/key',workos:'/organizations'};
+   const paths={github:'/user',box:'/2.0/folders/0/items?limit=1',pinecone:'/indexes',deepgram:'/v1/projects',openrouter:'/v1/auth/key',workos:'/organizations'};
    if(!paths[p])return json(res,400,{error:'unknown provider'});
    const r=await gw(p,paths[p]); // status only — never return provider bodies (PII)
    return json(res,200,{provider:p,ok:r.ok,state:r.state,status:r.status||null})}
@@ -144,9 +144,9 @@ http.createServer(async(req,res)=>{const u=new URL(req.url,'http://x');
    // OpenRouter brain via connector when configured: grounded ONLY in the ledger
    // + rule answer; any failure falls back to the rule answer, labelled.
    const base=gateway('openrouter');
-   if(base){try{const r=await fetch(base.replace(/\/$/,'')+'/api/v1/chat/completions',{method:'POST',
+   if(base){try{const r=await fetch(base.replace(/\/$/,'')+'/v1/chat/completions',{method:'POST',
       headers:{'content-type':'application/json'},signal:AbortSignal.timeout(20000),
-      body:JSON.stringify({model:process.env.MUNSHI_MODEL||'openai/gpt-4o-mini',max_tokens:160,messages:[
+      body:JSON.stringify({model:process.env.MUNSHI_MODEL||'openrouter/free',max_tokens:1200,messages:[
        {role:'system',content:'You are Munshi, a submission-readiness clerk. Answer in the language of the question (Hindi/Devanagari if Hindi), max 3 short sentences, ONLY from this ledger JSON. Never invent deadlines or items. Ledger: '+JSON.stringify(ledger.map(d=>({title:d.title,due:d.due,items:d.items.map(i=>({label:i.label,status:i.status}))})))},
        {role:'user',content:q}]})});
      if(r.ok){const d=await r.json();const txt=d.choices?.[0]?.message?.content?.trim();

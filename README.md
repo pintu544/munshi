@@ -30,10 +30,9 @@ Browser ──HTTPS──▶ Sprite "munshi" (org pintu-kumar-661)
   `sprite-env connectors find <provider>`.
 - `/api/proof` shows the snow-globe panel: provider keys on box = **NONE**,
   gateway connectors present, boot time. No env dump, no DB path.
-- Connectors that are not configured (Pinecone, Deepgram, OpenRouter,
-  WorkOS) are labelled **unavailable** in the UI and API. Nothing is
-  simulated. Voice today is the browser's speech, labelled as such;
-  Deepgram joins only when its connector is configured.
+- Four connectors are live: GitHub, Box, Deepgram (voice) and OpenRouter
+  (brain, free model router). Pinecone and WorkOS are labelled
+  **unavailable** in the UI and API. Nothing is simulated.
 - GitHub evidence falls back to the direct public API — labelled as a
   fallback — only if the connector call fails.
 
@@ -87,9 +86,10 @@ connector quota, and every response carries CSP / frame / nosniff headers.
 
 ## Honest limits
 
-- Pinecone rule-memory and Deepgram voice are designed but **not live** —
-  their connectors are not configured on this Sprite yet, so the UI says
-  "unavailable" instead of faking it.
+- Pinecone rule-memory is designed but **not live** — its connector is
+  not configured on this Sprite yet, so the UI says "unavailable"
+  instead of faking it. Deepgram voice and the OpenRouter brain are live
+  via connectors (verified 30 Dec 2026 night).
 - Checklist snapshot/undo is a local DB snapshot; whole-Sprite checkpoints
   are separate (`sprite-env checkpoint`).
 - The ledger is my real data; anyone forking this should replace the seed.
