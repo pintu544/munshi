@@ -1,0 +1,4 @@
+munshi.db
+*.db-journal
+node_modules/
+.env*

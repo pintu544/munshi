@@ -1,0 +1,87 @@
+# Munshi मुंशी — submission-readiness agent on a Fly Sprite
+
+**Live:** https://munshi-cattr.sprites.app · Built during **Fly Hack-mas 2026** (26 Dec 2026 – 1 Jan 2027)
+
+Munshi (Hindi for the clerk who keeps the records) is a personal agent that
+lives on a Fly Sprite and keeps one honest ledger: my real hackathon
+deadlines, what each submission still needs, and live evidence that the
+required pieces actually exist. Ask it **"Munshi, kya bacha hai?"**
+("what's left?") and it answers nearest-deadline-first, in Hindi or English,
+on screen and out loud. Missing items get a red **MISSING** stamp; done
+items a green **DONE** stamp. There is also an Ugly Sweater mode, because
+Hack-mas.
+
+## Why a Sprite, why connectors
+
+The whole point: **no provider key ever touches the box.**
+
+```
+Browser ──HTTPS──▶ Sprite "munshi" (org pintu-kumar-661)
+                     │  Node service, SQLite ledger on Sprite disk
+                     │  (survives sleep → wake; checkpointed)
+                     ▼  NO Authorization header sent by the app
+              Sprites connector gateway (holds the credentials)
+                     ├── GitHub connector ──▶ repo evidence (public? homepage?)
+                     └── Box connector ─────▶ rules docs in my Box root folder
+```
+
+- The app only knows gateway base URLs (`MUNSHI_GATEWAY_GITHUB`,
+  `MUNSHI_GATEWAY_BOX`), discovered inside the Sprite with
+  `sprite-env connectors find <provider>`.
+- `/api/proof` shows the snow-globe panel: provider keys on box = **NONE**,
+  gateway env present, checkpoint state.
+- Connectors that are not configured (Pinecone, Deepgram, OpenRouter,
+  WorkOS) are labelled **unavailable** in the UI and API. Nothing is
+  simulated. Voice today is the browser's speech, labelled as such;
+  Deepgram joins only when its connector is configured.
+- GitHub evidence falls back to the direct public API — labelled as a
+  fallback — only if the connector call fails.
+
+## Verified live (30 Dec 2026)
+
+- Sprite `munshi` running in Fly org `pintu-kumar-661`; service `munshi`
+  (Node, port 8080, restart always); checkpoint created.
+- GitHub connector (account `pintuskumar`) and Box connector (partner)
+  connected, granted to Sprites named `munshi*`, and called from inside
+  the Sprite through the gateway with no Authorization header:
+  GitHub `/user` → 200, Box root folder listing → 200.
+- Ledger seeded with my real deadlines (SignBridge, Quackathon,
+  Hack-mas itself, MedDroid, ClaimCheck) — editable in the UI.
+
+## Run it yourself
+
+Node ≥ 22, zero dependencies (uses built-in `node:sqlite`).
+
+```bash
+node server.mjs          # PORT env, default 8080; DB munshi.db (MUNSHI_DB to override)
+node --test              # 6 tests
+node scripts/probe.mjs   # Slice-0 connector probe, run inside a Sprite
+```
+
+On a Sprite: upload the folder, create a service
+(`sprite-env services create munshi --cmd node --args server.mjs --http-port 8080 --dir /home/sprite/munshi`),
+set `MUNSHI_GATEWAY_*` from `sprite-env connectors find`, restart.
+
+## API
+
+| Route | What |
+|---|---|
+| `GET /api/health` | liveness |
+| `GET/POST /api/deadlines` | ledger (with readiness %) |
+| `GET /api/audit?id=` | checklist + live GitHub/Box/live-site evidence |
+| `GET /api/box` | Box root items via connector gateway |
+| `GET /api/connectors` | configured vs unavailable, honestly |
+| `GET /api/proof` | keys-on-box proof panel data |
+| `POST /api/ask` | "kya bacha hai?" → spoken-ready answer |
+| `POST /api/snapshot` · `/api/scramble` · `/api/restore` | checkpoint-undo demo |
+
+## Honest limits
+
+- Pinecone rule-memory and Deepgram voice are designed but **not live** —
+  their connectors are not configured on this Sprite yet, so the UI says
+  "unavailable" instead of faking it.
+- Checklist snapshot/undo is a local DB snapshot; whole-Sprite checkpoints
+  are separate (`sprite-env checkpoint`).
+- The ledger is my real data; anyone forking this should replace the seed.
+
+MIT © Pintu Kumar

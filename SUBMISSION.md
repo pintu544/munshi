@@ -1,0 +1,69 @@
+# Munshi — demo script + submission pack (Fly Hack-mas 2026)
+
+Deadline: **before midnight PST 1 Jan 2027 = 2 Jan 13:29 IST**. Target: post + submit 1 Jan evening IST, only on Pintu's go.
+Form: Google Form linked from https://fly.io/hackmas/ (code link + demo + 1–2 sentence description).
+Rule: share first — post on X/LinkedIn with short demo, tag **@flydotio**.
+
+## Before recording (checklist)
+- [ ] Pintu toggles Sprite URL auth to **public** (Fly dashboard → Sprites → munshi) — scoped token cannot.
+- [ ] Open https://munshi-cattr.sprites.app once to wake it; confirm GitHub + Box evidence show LIVE.
+- [ ] Optional: put 1–2 real rules PDFs in Box root so the Box panel shows named docs, not an empty folder.
+- [ ] Record screen + own voice, target **90 seconds**, landscape for X/LinkedIn.
+
+## Demo script (own voice, ~90s)
+1. **Hook (0:00)** — "I enter a lot of hackathons. The hard part is not building — it is remembering what each submission still needs. So I built Munshi, my clerk, and he lives on a Fly Sprite."
+   *Show: header + ledger with real deadlines, readiness bars.*
+2. **Ask (0:15)** — Type/speak: "Munshi, kya bacha hai?" Let it answer out loud.
+   "Nearest deadline first, what is missing, in Hindi or English."
+3. **Audit + evidence (0:35)** — Click **Fly Hack-mas Munshi**.
+   "Every required item is stamped DONE or MISSING. And Munshi does not take my word for it — GitHub evidence and my Box rules folder are checked live, through Sprites connectors."
+   *Point at GitHub LIVE + Box LIVE boxes.*
+4. **No keys on the box (0:55)** — Scroll to Snow-globe proof.
+   "The Sprite holds no GitHub token and no Box key. The connector gateway holds them; my app sends no Authorization header at all. Keys on box: NONE. Connectors I have not configured say 'unavailable' — nothing is faked."
+5. **Checkpoint undo (1:10)** — Snapshot → Scramble → Undo.
+   "Snapshot, scramble the whole checklist… and undo. The ledger lives on the Sprite disk and survives sleep and wake."
+6. **Sweater + close (1:25)** — Toggle Ugly Sweater mode.
+   "And yes — Ugly Sweater mode. Munshi, built for Hack-mas on a Sprite. Dhanyavaad!"
+   *End on sweater UI + URL visible.*
+
+## Submission description (1–2 sentences, paste-ready)
+Munshi is a submission-readiness clerk that lives on a Fly Sprite: it keeps my real hackathon deadlines in SQLite on the Sprite disk, stamps every required item DONE or MISSING, and verifies GitHub repo + Box rules-folder evidence live through Sprites connectors — with no provider key ever on the box. Ask "Munshi, kya bacha hai?" and it answers what's left, nearest deadline first, in Hindi or English.
+
+## Form fields (paste-ready)
+- Project name: Munshi
+- Code: https://github.com/pintu544/munshi
+- Demo / live URL: https://munshi-cattr.sprites.app
+- Social post URL: (fill after posting)
+- Connectors used: GitHub (OAuth) + Box (partner), both via Sprites connector gateway, granted to munshi*
+- Built during Hack-mas: yes, 30 Dec 2026 – 1 Jan 2027
+
+## X post (copy-paste, attach demo video)
+I built Munshi for @flydotio Hack-mas: a submission-readiness clerk that lives on a Sprite.
+
+It keeps my real hackathon deadlines, stamps what's DONE / MISSING, and checks GitHub + Box evidence live through Sprites connectors — no provider key ever on the box.
+
+"Munshi, kya bacha hai?" → he answers. Ugly Sweater mode included.
+
+Live: https://munshi-cattr.sprites.app
+Code: https://github.com/pintu544/munshi
+
+#Hackmas #buildinpublic
+
+## LinkedIn post (copy-paste, attach demo video)
+For Fly.io Hack-mas I built Munshi — a personal submission-readiness agent that lives on a Fly Sprite.
+
+The problem: I enter many hackathons, and tracking what each submission still needs (demo video, write-up, social post, final submit) is where things slip.
+
+Munshi keeps my real deadlines in SQLite on the Sprite disk, stamps every required item DONE or MISSING, and verifies evidence live: GitHub repo state and my Box rules folder, both through Sprites connectors. The Sprite itself holds no provider keys — the connector gateway holds them, and the app sends no Authorization header. Connectors I haven't configured are labelled "unavailable", never simulated.
+
+Ask "Munshi, kya bacha hai?" ("what's left?") and it answers nearest-deadline-first, in Hindi or English. Plus a checkpoint-undo demo and an Ugly Sweater mode, because Hack-mas.
+
+Live: https://munshi-cattr.sprites.app
+Code: https://github.com/pintu544/munshi
+
+@flydotio #Hackmas #BuildInPublic
+
+## After submitting
+- Test every filed link (repo, live URL, post) and report exact confirmation.
+- Destroy the Sprite after judging (winners by email 4–7 Jan) to avoid billing; keep repo.
+- Do not claim Pinecone/Deepgram — not configured; UI labels them unavailable.
