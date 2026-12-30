@@ -8,13 +8,28 @@ export function relDue(iso,now=new Date()){const ms=new Date(iso)-now;if(isNaN(m
  const s=d>=1?`${d}d ${h%24}h`:`${h}h ${Math.floor(abs%36e5/6e4)}m`;
  return ms>=0?`in ${s}`:`${s} overdue`}
 export function isHindi(q){return /[\u0900-\u097F]/.test(q||'')||/\b(kya|bacha|kab|hai|batao|munshi)\b/i.test(q||'')}
+export function nextAction(deadlines,now=new Date()){
+ const sorted=[...deadlines].sort((a,b)=>new Date(a.due)-new Date(b.due));
+ for(const d of sorted){const m=missing(d.items||[]);
+  if(m.length)return{title:d.title,due:d.due,rel:relDue(d.due,now),readiness:readiness(d.items||[]),
+   action:m[0].label,missingCount:m.length,overdue:new Date(d.due)<now}}
+ return null}
 export function answerQuestion(q,deadlines,now=new Date()){
  const hindi=isHindi(q);
  const sorted=[...deadlines].sort((a,b)=>new Date(a.due)-new Date(b.due));
  if(!sorted.length)return hindi?'अभी कोई deadline नहीं है।':'No deadlines yet.';
- const d=sorted[0],m=missing(d.items||[]),r=readiness(d.items||[]);
- if(hindi)return `सबसे पहले ${d.title} — ${fmtDue(d.due)} (${relDue(d.due,now)}), ${r}% तैयार। बचा है: ${m.length?m.map(x=>x.label).join(', '):'कुछ नहीं'}।`;
- return `First up: ${d.title}, due ${fmtDue(d.due)} (${relDue(d.due,now)}), ${r}% ready. Missing: ${m.length?m.map(x=>x.label).join(', '):'nothing'}.`}
+ // Named deadline wins: "signbridge ka kya bacha hai?" answers about SignBridge.
+ const words=String(q||'').toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>3);
+ const named=sorted.find(d=>words.some(w=>d.title.toLowerCase().includes(w)));
+ // "sab / all / total" -> one-line summary of every open deadline.
+ if(!named&&/\b(sab|all|total|saare|sare)\b/i.test(q||'')){
+  const open=sorted.filter(d=>missing(d.items||[]).length);
+  if(hindi)return open.length?`कुल ${open.length} काम बाकी: `+open.map(d=>`${d.title} ${readiness(d.items||[])}% (${missing(d.items||[]).length} बचा)`).join('; ')+'।':'सब तैयार है। कुछ नहीं बचा।';
+  return open.length?`${open.length} open: `+open.map(d=>`${d.title} ${readiness(d.items||[])}% (${missing(d.items||[]).length} missing)`).join('; ')+'.':'All ready. Nothing missing.'}
+ const d=named||sorted[0],m=missing(d.items||[]),r=readiness(d.items||[]);
+ const late=new Date(d.due)<now;
+ if(hindi)return `${late?'देरी हो गई! ':''}${named?'':'सबसे पहले '}${d.title} — ${fmtDue(d.due)} (${relDue(d.due,now)}), ${r}% तैयार। बचा है: ${m.length?m.map(x=>x.label).join(', '):'कुछ नहीं'}।`;
+ return `${late?'Overdue! ':''}${named?'':'First up: '}${d.title}, due ${fmtDue(d.due)} (${relDue(d.due,now)}), ${r}% ready. Missing: ${m.length?m.map(x=>x.label).join(', '):'nothing'}.`}
 export function keyEnvNames(env=process.env){return Object.keys(env).filter(k=>/(KEY|TOKEN|SECRET|PASSWORD)/i.test(k)).sort()}
 export function parseRepo(url){const m=String(url||'').match(/github\.com\/([\w.-]+)\/([\w.-]+)/);return m?{owner:m[1],repo:m[2].replace(/\.git$/,'')}:null}
 export function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}

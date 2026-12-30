@@ -1,5 +1,5 @@
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import {DatabaseSync} from 'node:sqlite';
-import {readiness,missing,answerQuestion,keyEnvNames,parseRepo,validPublicUrl,pinOk} from './lib.mjs';
+import {readiness,missing,answerQuestion,nextAction,keyEnvNames,parseRepo,validPublicUrl,pinOk} from './lib.mjs';
 const PORT=process.env.PORT||8080, DB=process.env.MUNSHI_DB||path.join(process.cwd(),'munshi.db');
 const BOOT=new Date().toISOString();
 const db=new DatabaseSync(DB);
@@ -17,7 +17,16 @@ if(!db.prepare('SELECT COUNT(*) c FROM deadlines').get().c){
   for(const [label,status,citation] of items)db.prepare('INSERT INTO items(deadline_id,label,status,citation) VALUES(?,?,?,?)').run(id,label,status,citation);}
 }
 const PROVIDERS=['github','box','pinecone','deepgram','openrouter','workos'];
-function gateway(provider){return process.env['MUNSHI_GATEWAY_'+provider.toUpperCase()]||null} // base URL from sprite-env connectors find / dashboard, no auth header ever
+const discovered={};
+function gateway(provider){return process.env['MUNSHI_GATEWAY_'+provider.toUpperCase()]||discovered[provider]||null}
+// Sprite-native discovery: ask sprite-env which connectors this Sprite may use.
+// New connectors (e.g. Deepgram) light up on restart — no env edit, no key on box.
+import('node:child_process').then(({execFile})=>{
+ for(const p of PROVIDERS)execFile('sprite-env',['connectors','find',p],{timeout:15000},(e,out)=>{
+  try{const d=JSON.parse(out);const c=d.connector||{};
+   if(c.gateway_base_url&&(d.match==='connected'||c.access_policy))discovered[p]=c.gateway_base_url;
+   else if(d.candidates?.[0]?.connector?.gateway_base_url)discovered[p]=d.candidates[0].connector.gateway_base_url;
+  }catch{/* not on a Sprite — env fallback only */}})}).catch(()=>{})
 async function gw(provider,p,opts={}){const base=gateway(provider);if(!base)return{ok:false,state:'unavailable',reason:'connector not configured on this Sprite'};
  try{const r=await fetch(base.replace(/\/$/,'')+p,{...opts,signal:AbortSignal.timeout(8000)});const text=await r.text();let body;try{body=JSON.parse(text)}catch{body=text.slice(0,500)}
   return{ok:r.ok,state:r.ok?'live':'error',status:r.status,body}}catch(e){return{ok:false,state:'error',reason:String(e.message||e)}}}
@@ -30,34 +39,56 @@ async function githubEvidence(repoUrl){const r=parseRepo(repoUrl);if(!r)return{s
   if(!res.ok)return{state:'error',via:'direct public GitHub API fallback',status:res.status,connector:{state:g.state}};
   return{...shape(await res.json(),'direct public GitHub API fallback (connector unavailable)'),connector:{state:g.state}};
  }catch(e){return{state:'error',reason:String(e.message||e),connector:{state:g.state}}}}
-async function boxEvidence(){const g=await gw('box','/2.0/folders/0/items?limit=20&fields=name,type,modified_at');
+async function boxEvidence(title=''){const g=await gw('box','/2.0/folders/0/items?limit=20&fields=name,type,modified_at');
  if(!g.ok)return{state:g.state,via:'Sprites connector gateway (no key on box)',reason:g.reason||('Box returned '+g.status)};
  const entries=(g.body&&g.body.entries)||[];
  const out={state:'live',via:'Sprites connector gateway (no key on box)',account:'Box root folder',
   items:entries.map(e=>({name:e.name,type:e.type,modifiedAt:e.modified_at||null})),total:(g.body&&g.body.total_count)??entries.length};
  // Read the first small text rules doc back through the connector as a citation.
- const doc=entries.find(e=>e.type==='file'&&/\.(txt|md)$/i.test(e.name||''));
+ const docs=entries.filter(e=>e.type==='file'&&/\.(txt|md)$/i.test(e.name||''));
+ const kw=String(title).toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>3);
+ const doc=docs.find(e=>kw.some(w=>e.name.toLowerCase().includes(w)))||docs[0];
  if(doc){const c=await gw('box',`/2.0/files/${doc.id}/content`);
   if(c.ok&&typeof c.body==='string')out.citation={name:doc.name,excerpt:c.body.replace(/\s+/g,' ').trim().slice(0,240)}}
  return out}
 function all(){return db.prepare('SELECT * FROM deadlines ORDER BY due').all().map(d=>({...d,items:db.prepare('SELECT * FROM items WHERE deadline_id=?').all(d.id)}))}
-function json(res,code,obj){res.writeHead(code,{'content-type':'application/json','x-content-type-options':'nosniff'});res.end(JSON.stringify(obj))}
+const SEC={'x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'no-referrer',
+ 'content-security-policy':"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'self'"};
+function json(res,code,obj){res.writeHead(code,{'content-type':'application/json',...SEC});res.end(JSON.stringify(obj))}
+// Evidence cache (45s): demo refreshes must not burn connector quota; stamps stay fresh.
+const evCache=new Map();
+async function cached(key,fn){const c=evCache.get(key);
+ if(c&&Date.now()-c.at<45000)return c.v;const v=await fn();evCache.set(key,{at:Date.now(),v});return v}
+// Per-IP rate limit for public compute endpoints + PIN brute-force lockout.
+const hits=new Map(),pinFails=new Map();
+function rateOk(req,bucket,limit){const ip=(req.headers['x-forwarded-for']||req.socket.remoteAddress||'?').split(',')[0].trim();
+ const k=bucket+':'+ip,now=Date.now(),arr=(hits.get(k)||[]).filter(t=>now-t<60000);
+ if(arr.length>=limit)return false;arr.push(now);hits.set(k,arr);return true}
 async function body(req){let s='',n=0;for await(const c of req){n+=c.length;if(n>16384)throw new Error('body too large');s+=c}
  try{return JSON.parse(s||'{}')}catch{throw new Error('invalid JSON')}}
 // Public URL is read-only: writes need the admin PIN (hash in env, never the PIN itself).
 function writeAuth(req,res){
  const hash=process.env.MUNSHI_ADMIN_PIN_HASH;
  if(!hash){json(res,403,{error:'writes locked: no admin PIN configured on this Sprite'});return false}
- if(!pinOk(req.headers['x-munshi-pin'],hash)){json(res,401,{error:'admin PIN required'});return false}
- return true}
+ const ip=(req.headers['x-forwarded-for']||req.socket.remoteAddress||'?').split(',')[0].trim();
+ const f=pinFails.get(ip);if(f&&f.n>=10&&Date.now()-f.at<300000){json(res,429,{error:'too many PIN attempts — locked 5 minutes'});return false}
+ if(!pinOk(req.headers['x-munshi-pin'],hash)){pinFails.set(ip,{n:(f&&Date.now()-f.at<300000?f.n:0)+1,at:Date.now()});
+  json(res,401,{error:'admin PIN required'});return false}
+ pinFails.delete(ip);return true}
 function snapshot(){const data=JSON.stringify(all());
  return db.prepare('INSERT INTO snapshots(created,data) VALUES(?,?)').run(new Date().toISOString(),data).lastInsertRowid}
 const html=fs.readFileSync(new URL('./public/index.html',import.meta.url),'utf8');
 http.createServer(async(req,res)=>{const u=new URL(req.url,'http://x');
  try{
-  if(u.pathname==='/'){res.writeHead(200,{'content-type':'text/html','x-content-type-options':'nosniff'});return res.end(html)}
-  if(u.pathname==='/api/health')return json(res,200,{ok:true,app:'munshi',time:new Date().toISOString()});
+  if(u.pathname==='/'){res.writeHead(200,{'content-type':'text/html',...SEC});return res.end(html)}
+  if(u.pathname==='/api/health')return json(res,200,{ok:true,app:'munshi',version:2,time:new Date().toISOString(),booted:BOOT});
+  if(u.pathname==='/api/next')return json(res,200,{next:nextAction(all())});
   if(u.pathname==='/api/deadlines'&&req.method==='GET')return json(res,200,all().map(d=>({...d,readiness:readiness(d.items),missing:missing(d.items).length})));
+  const delM=u.pathname.match(/^\/api\/(deadlines|items)\/(\d+)$/);
+  if(delM&&req.method==='DELETE'){if(!writeAuth(req,res))return;
+   if(delM[1]==='deadlines')db.prepare('DELETE FROM items WHERE deadline_id=?').run(delM[2]);
+   const r=db.prepare(`DELETE FROM ${delM[1]} WHERE id=?`).run(delM[2]);
+   if(!r.changes)return json(res,404,{error:'no such '+delM[1].slice(0,-1)});return json(res,200,{ok:true})}
   if(u.pathname==='/api/deadlines'&&req.method==='POST'){if(!writeAuth(req,res))return;const b=await body(req);
    if(!b.title||!b.due||isNaN(new Date(b.due)))return json(res,400,{error:'title and valid due required'});
    for(const f of['repo','live'])if(b[f]&&!validPublicUrl(b[f]))return json(res,400,{error:f+' must be a public https URL'});
@@ -73,12 +104,17 @@ http.createServer(async(req,res)=>{const u=new URL(req.url,'http://x');
    const d=id?all().find(x=>x.id==id):all()[0];
    if(!d)return json(res,404,{error:id?'no such deadline':'no deadlines'});
    const liveOk=d.live&&validPublicUrl(d.live);
-   const [gh,box,live]=await Promise.all([githubEvidence(d.repo),boxEvidence(),
-    d.live?(liveOk?fetch(d.live,{method:'HEAD',redirect:'manual',signal:AbortSignal.timeout(8000)})
-      .then(r=>({state:(r.ok||(r.status>=300&&r.status<400))?'live':'error',status:r.status,url:d.live}))
-      .catch(e=>({state:'error',reason:String(e.message)}))
-     :{state:'error',reason:'stored live URL is not a public https URL — not fetched'})
-    :{state:'unavailable',reason:'no live URL set'}]);
+   if(!rateOk(req,'audit',60))return json(res,429,{error:'rate limit — wait a minute'});
+   const liveCheck=async()=>{if(!d.live)return{state:'unavailable',reason:'no live URL set'};
+    if(!liveOk)return{state:'error',reason:'stored live URL is not a public https URL — not fetched'};
+    try{let r=await fetch(d.live,{method:'HEAD',redirect:'manual',signal:AbortSignal.timeout(8000)});
+     if(r.status===405||r.status===501)r=await fetch(d.live,{headers:{range:'bytes=0-0'},redirect:'manual',signal:AbortSignal.timeout(8000)});
+     return{state:(r.ok||(r.status>=300&&r.status<400))?'live':'error',status:r.status,url:d.live}}
+    catch(e){return{state:'error',reason:String(e.message)}}};
+   const [gh,box,live]=await Promise.all([
+    cached('gh:'+d.repo,()=>githubEvidence(d.repo)),
+    cached('box:'+d.title,()=>boxEvidence(d.title)),
+    cached('live:'+d.live,liveCheck)]);
    // Tie stamps to live evidence where a machine check exists; the rest stay manual stamps.
    const connectorLive=[gh,box].some(e=>e.state==='live'&&/gateway/.test(e.via||''));
    for(const i of d.items){i.evidenceVerified=
@@ -90,7 +126,8 @@ http.createServer(async(req,res)=>{const u=new URL(req.url,'http://x');
   if(u.pathname==='/api/box')return json(res,200,await boxEvidence());
   if(u.pathname==='/api/connectors'){const out={};for(const p of PROVIDERS)out[p]={configured:!!gateway(p),state:gateway(p)?'configured':'unavailable'};
    return json(res,200,{providers:out,note:'Gateway base URLs come from sprite-env connectors find <provider> inside the Sprite. App sends no Authorization header.'})}
-  if(u.pathname==='/api/probe'){const p=u.searchParams.get('provider')||'github';
+  if(u.pathname==='/api/probe'){if(!rateOk(req,'probe',30))return json(res,429,{error:'rate limit — wait a minute'});
+   const p=u.searchParams.get('provider')||'github';
    const paths={github:'/user',box:'/2.0/folders/0/items?limit=1',pinecone:'/indexes',deepgram:'/v1/projects',openrouter:'/api/v1/auth/key',workos:'/organizations'};
    if(!paths[p])return json(res,400,{error:'unknown provider'});
    const r=await gw(p,paths[p]); // status only — never return provider bodies (PII)
@@ -99,8 +136,20 @@ http.createServer(async(req,res)=>{const u=new URL(req.url,'http://x');
    return json(res,200,{keysOnBox:keys.length?keys.length+' present':'NONE',
     gatewayProviders:PROVIDERS.filter(p=>gateway(p)),
     database:'SQLite on Sprite disk',checkpoints:'sprite-env managed',started:BOOT})}
-  if(u.pathname==='/api/ask'&&req.method==='POST'){const b=await body(req);
+  if(u.pathname==='/api/ask'&&req.method==='POST'){if(!rateOk(req,'ask',60))return json(res,429,{error:'rate limit — wait a minute'});
+   const b=await body(req);
    return json(res,200,{answer:answerQuestion(String(b.q||'').slice(0,300),all()),voice:'text answer; browser voice fallback in UI, Deepgram only via connector when configured'})}
+  if(u.pathname==='/api/speak'&&req.method==='POST'){if(!rateOk(req,'speak',30))return json(res,429,{error:'rate limit — wait a minute'});
+   const b=await body(req),text=String(b.text||'').slice(0,400);
+   if(!text)return json(res,400,{error:'text required'});
+   const base=gateway('deepgram');
+   if(!base)return json(res,501,{error:'Deepgram connector not configured on this Sprite — browser voice fallback',state:'unavailable'});
+   try{const r=await fetch(base.replace(/\/$/,'')+'/v1/speak?model=aura-2-thalia-en',{method:'POST',
+     headers:{'content-type':'application/json'},body:JSON.stringify({text}),signal:AbortSignal.timeout(20000)});
+    if(!r.ok)return json(res,502,{error:'Deepgram gateway returned '+r.status});
+    res.writeHead(200,{'content-type':r.headers.get('content-type')||'audio/mpeg',...SEC});
+    return res.end(Buffer.from(await r.arrayBuffer()))}
+   catch(e){return json(res,502,{error:String(e.message||e)})}}
   if(u.pathname==='/api/snapshot'&&req.method==='POST'){if(!writeAuth(req,res))return;
    return json(res,201,{id:snapshot(),label:'local DB snapshot — not a Sprite checkpoint unless taken on Sprite'})}
   if(u.pathname==='/api/scramble'&&req.method==='POST'){if(!writeAuth(req,res))return;

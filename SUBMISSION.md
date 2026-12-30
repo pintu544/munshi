@@ -14,8 +14,8 @@ Rule: share first — post on X/LinkedIn with short demo, tag **@flydotio**.
 ## Demo script (own voice, ~90s)
 1. **Hook (0:00)** — "I enter a lot of hackathons. The hard part is not building — it is remembering what each submission still needs. So I built Munshi, my clerk, and he lives on a Fly Sprite."
    *Show: header + ledger with real deadlines, readiness bars.*
-2. **Ask (0:15)** — Type/speak: "Munshi, kya bacha hai?" Let it answer out loud.
-   "Nearest deadline first, what is missing, in Hindi or English."
+2. **Ask (0:15)** — Point at the Next-action strip, then type/speak: "Munshi, kya bacha hai?" Let it answer out loud. Then "sab batao" for the full summary.
+   "Nearest deadline first, what is missing, in Hindi or English — or ask about one named deadline."
 3. **Audit + evidence (0:35)** — Click **Fly Hack-mas Munshi**.
    "Every required item is stamped DONE or MISSING. And Munshi does not take my word for it — GitHub evidence and my Box rules folder are checked live, through Sprites connectors."
    *Point at GitHub LIVE + Box LIVE boxes.*

@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert';
-import {readiness,missing,answerQuestion,parseRepo,keyEnvNames,relDue,fmtDue,esc,validPublicUrl,pinHash,pinOk,isHindi} from '../lib.mjs';
+import {readiness,missing,answerQuestion,nextAction,parseRepo,keyEnvNames,relDue,fmtDue,esc,validPublicUrl,pinHash,pinOk,isHindi} from '../lib.mjs';
 test('readiness',()=>{assert.equal(readiness([{status:'done'},{status:'missing'}]),50);assert.equal(readiness([]),0)});
 test('hindi answer short + Devanagari',()=>{const a=answerQuestion('kya bacha hai',[{title:'X',due:'2027-01-01',items:[{label:'video',status:'missing'}]}]);
  assert.match(a,/बचा है/);assert.match(a,/video/);assert.ok(a.split(/\s+/).length<30,a)});
@@ -19,3 +19,13 @@ test('public url guard (SSRF)',()=>{assert.equal(validPublicUrl('https://example
   assert.equal(validPublicUrl(bad),false,bad)});
 test('pin hash check',()=>{const h=pinHash('123456');assert.equal(pinOk('123456',h),true);
  assert.equal(pinOk('000000',h),false);assert.equal(pinOk('',h),false);assert.equal(pinOk('123456',''),false)});
+const DL=[{title:'SignBridge submission',due:'2027-01-01T10:29:00+05:30',items:[{label:'video',status:'missing'}]},
+ {title:'Fly Hack-mas Munshi',due:'2027-01-02T13:29:00+05:30',items:[{label:'post',status:'missing'},{label:'sprite',status:'done'}]}];
+test('named deadline answer',()=>{const a=answerQuestion('Munshi ka kya bacha hai',DL);
+ assert.match(a,/Fly Hack-mas/);assert.match(a,/post/);assert.doesNotMatch(a,/video/)});
+test('sab summary',()=>{const a=answerQuestion('sab batao',DL);
+ assert.match(a,/कुल 2/);assert.match(a,/SignBridge/);assert.match(a,/Hack-mas/)});
+test('overdue flagged',()=>{assert.match(answerQuestion('what is left',DL,new Date('2027-02-01')),/Overdue/)});
+test('nextAction',()=>{const n=nextAction(DL,new Date('2026-12-30'));
+ assert.equal(n.action,'video');assert.equal(n.missingCount,1);assert.equal(n.overdue,false);
+ assert.equal(nextAction([{title:'X',due:'2027-01-01',items:[{label:'a',status:'done'}]}]),null)});

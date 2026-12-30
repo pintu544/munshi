@@ -54,7 +54,7 @@ Node ≥ 22, zero dependencies (uses built-in `node:sqlite`).
 
 ```bash
 node server.mjs          # PORT env, default 8080; DB munshi.db (MUNSHI_DB to override)
-node --test              # 10 tests
+node --test              # 14 tests (CI on every push)
 node scripts/probe.mjs   # Slice-0 connector probe, run inside a Sprite
 ```
 
@@ -72,13 +72,18 @@ set `MUNSHI_GATEWAY_*` from `sprite-env connectors find`, restart.
 | `GET /api/box` | Box root items via connector gateway |
 | `GET /api/connectors` | configured vs unavailable, honestly |
 | `GET /api/proof` | keys-on-box proof panel data |
-| `POST /api/ask` | "kya bacha hai?" → spoken-ready answer |
+| `GET /api/next` | single most urgent missing item |
+| `POST /api/ask` | "kya bacha hai?" / named deadline / "sab batao" → spoken-ready answer |
+| `POST /api/items` · `PATCH/DELETE /api/items/:id` · `DELETE /api/deadlines/:id` (admin PIN) | edit checklist + ledger |
 | `POST /api/snapshot` · `/api/scramble` · `/api/restore` (admin PIN) | checkpoint-undo demo; scramble auto-snapshots first |
 | `GET /api/probe?provider=` | connector status only — provider bodies are never returned |
 
 Writes require header `x-munshi-pin` matching `MUNSHI_ADMIN_PIN_HASH`
 (sha256 of the PIN) in the service env; with no hash configured, writes are
 locked entirely. Stored repo/live URLs must be public https (SSRF guard).
+Public compute endpoints are rate-limited per IP, PIN guessing locks out
+for 5 minutes, evidence is cached 45s so demo refreshes do not burn
+connector quota, and every response carries CSP / frame / nosniff headers.
 
 ## Honest limits
 

@@ -1,6 +1,10 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Munshi — submission-readiness agent on a Fly Sprite</title>
 <meta name="description" content="Munshi lives on a Fly Sprite, audits hackathon submission readiness against real deadlines, and checks GitHub + Box evidence through Sprites connectors — no provider key on the box.">
+<meta property="og:title" content="Munshi — submission-readiness agent on a Fly Sprite">
+<meta property="og:description" content="Real deadlines, DONE/MISSING stamps, GitHub + Box evidence live via Sprites connectors. Keys on box: NONE.">
+<meta property="og:type" content="website"><meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%230b241a'/%3E%3Ctext x='50' y='72' font-size='62' text-anchor='middle' fill='%23c9a227' font-family='Georgia'%3EM%3C/text%3E%3C/svg%3E">
 <style>
 :root{--bg:#0b241a;--bg2:#103324;--paper:#f6efdb;--paper2:#fffaf0;--ink:#1d2a20;--muted:#5c6b5e;--brass:#c9a227;--red:#b3261e;--green:#1e7d46;--line:#d8cba6}
 *{box-sizing:border-box}body{margin:0;font-family:Georgia,'Times New Roman',serif;background:radial-gradient(1200px 600px at 20% -10%,var(--bg2),var(--bg));color:var(--paper);min-height:100vh}
@@ -42,7 +46,12 @@ input[type=text],input:not([type]){width:100%;padding:10px;border-radius:8px;bor
 footer{padding:6px 24px 26px;text-align:center;opacity:.85;font-size:13px}
 .lights{display:none;justify-content:center;gap:14px;padding:10px}.lights i{width:14px;height:14px;border-radius:50%;display:block}
 body.sweater{background:repeating-linear-gradient(45deg,#a00 0 42px,#075e07 42px 84px);font-family:"Comic Sans MS","Chalkboard SE",cursive}
-body.sweater .card{border:6px dashed gold;background:#fff0f5;transform:rotate(-.6deg)}
+body.sweater .card{border:6px dashed #7a5c00;background:#fff8e6;color:#241a00;transform:rotate(-.6deg)}
+.nextstrip{max-width:1440px;margin:14px auto 0;padding:0 18px}
+.nextstrip .inner{background:linear-gradient(90deg,#173d2a,#0f2c1e);border:1px solid var(--brass);border-radius:12px;padding:12px 18px;font-size:16px}
+.nextstrip b{color:#7ee2a8}.nextstrip .act{color:#ffe08a;font-weight:bold}
+.del{background:transparent;border:0;color:var(--red);font-size:15px;padding:2px 6px}
+.tour-hl{outline:4px solid var(--brass)!important;outline-offset:3px}
 body.sweater h1{color:#ffe600;text-shadow:3px 3px #f0f}body.sweater .lights{display:flex}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
@@ -50,8 +59,10 @@ body.sweater h1{color:#ffe600;text-shadow:3px 3px #f0f}body.sweater .lights{disp
 <h1>Munshi <span class="dev">मुंशी</span><small>Submission-readiness clerk · lives on a Fly Sprite · provider keys never on the box</small></h1>
 <div class="head-right"><span class="pill" id="status">waking the Sprite…</span>
 <button class="ghost" id="lockBtn" onclick="unlock()" style="color:var(--paper);border-color:var(--brass)">Unlock edits</button>
+<button class="ghost" onclick="tour()" style="color:var(--paper);border-color:var(--brass)">Demo tour</button>
 <button onclick="document.body.classList.toggle('sweater')">Ugly Sweater mode</button></div>
 </header>
+<div class="nextstrip"><div class="inner" id="nextStrip">Munshi is checking what is due first…</div></div>
 <div class="lights" aria-hidden="true"><i style="background:#ff3b30"></i><i style="background:#34c759"></i><i style="background:#ffcc00"></i><i style="background:#ff3b30"></i><i style="background:#34c759"></i><i style="background:#ffcc00"></i><i style="background:#ff3b30"></i><i style="background:#34c759"></i></div>
 <main>
 <section class="card"><h2>Due next — real deadlines</h2><div id="list">Loading ledger…</div>
@@ -68,7 +79,7 @@ body.sweater h1{color:#ffe600;text-shadow:3px 3px #f0f}body.sweater .lights{disp
 <section class="card"><h2>Ask Munshi</h2>
 <input id="q" value="Munshi, kya bacha hai?" onkeydown="if(event.key==='Enter')ask()">
 <div class="row"><button onclick="ask()">Ask</button><button class="ghost" onclick="voice()">Speak (browser voice)</button></div>
-<p id="ans">Munshi reads the ledger and answers what is still missing, nearest deadline first.</p>
+<p id="ans" aria-live="polite">Munshi reads the ledger and answers what is still missing, nearest deadline first. Try: “SignBridge ka kya bacha hai?” or “sab batao”.</p>
 <p style="font-size:12.5px;color:var(--muted)">Voice today: browser speech, labelled honestly. Deepgram joins only when its Sprites connector is configured — never faked.</p></section>
 
 <section class="card" style="margin-top:16px"><h2>Snow-globe proof</h2><div id="proof">Checking the box…</div>
@@ -94,8 +105,10 @@ function when(iso){const d=new Date(iso),ms=d-Date.now(),abs=Math.abs(ms),h=Math
  const rel=(dd>=1?dd+'d '+(h%24)+'h':h+'h '+Math.floor(abs%36e5/6e4)+'m');
  return d.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})+' IST · '+(ms>=0?'in '+rel:rel+' overdue')}
 async function load(){const ds=await j('/api/deadlines');
+ const nx=(await j('/api/next')).next;
+ $('nextStrip').innerHTML=nx?`Next action: <span class="act">${esc(nx.action)}</span> for <b>${esc(nx.title)}</b> · due ${when(nx.due)} · ${nx.readiness}% ready · ${nx.missingCount} missing${nx.overdue?' · <span class="act">OVERDUE</span>':''}`:'All ready. Nothing missing. Munshi is proud of you.';
  $('status').innerHTML='Sprite <b>awake</b> · '+new Date().toLocaleTimeString('en-IN');
- $('list').innerHTML=ds.map(d=>`<div class="due ${d.id===cur?'active':''}" onclick="audit(${d.id})"><b>${esc(d.title)}</b>
+ $('list').innerHTML=ds.map(d=>`<div class="due ${d.id===cur?'active':''}" tabindex="0" role="button" aria-label="Audit ${esc(d.title)}" onclick="audit(${d.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();audit(${d.id})}"><b>${esc(d.title)}</b>
   <div class="when">${when(d.due)}</div><div class="bar"><i style="width:${d.readiness}%"></i></div>
   <div class="meta"><span class="ready">${d.readiness}% ready</span> · <span class="miss">${d.missing} missing</span></div></div>`).join('');
  if(cur==null&&ds[0])cur=ds[0].id;
@@ -115,6 +128,7 @@ function evBox(title,e,inner){const live=e&&e.state==='live';
  ${e&&e.via?`<div style="color:var(--muted)">${esc(e.via)}</div>`:''}${inner}
  ${e&&e.reason?`<div>${esc(e.reason)}</div>`:''}</div>`}
 async function audit(id,keep){cur=id;const a=await j('/api/audit?id='+id);
+ const conn=(await j('/api/connectors')).providers||{};const dg=conn.deepgram&&conn.deepgram.configured;
  $('auditTitle').textContent=a.deadline.title+' — '+a.readiness+'% ready';
  document.querySelectorAll('.due').forEach(el=>el.classList.remove('active'));
  const gh=a.github||{},box=a.box||{},live=a.live||{};
@@ -123,19 +137,50 @@ async function audit(id,keep){cur=id;const a=await j('/api/audit?id='+id);
    <div class="bar"><i style="width:${a.readiness}%"></i></div>`+
   a.deadline.items.map(i=>`<div class="item"><input type="checkbox" ${i.status==='done'?'checked':''} onchange="toggle(${i.id},this.checked)" aria-label="${esc(i.label)}">
    <div class="lbl">${esc(i.label)}${i.evidenceVerified===true?' <span class="verified">evidence checked live</span>':i.evidenceVerified===false?' <span class="stamp">evidence not live</span>':''}${i.citation?`<div class="rule">Rule: ${esc(i.citation)}</div>`:''}</div>
-   ${i.status==='done'?'<span class="done">DONE</span>':'<span class="stamp">MISSING</span>'}</div>`).join('')+
+   ${i.status==='done'?'<span class="done">DONE</span>':'<span class="stamp">MISSING</span>'}<button class="del" title="Delete item (PIN)" aria-label="Delete ${esc(i.label)}" onclick="delItem(${i.id})">×</button></div>`).join('')+
+  `<div class="row" style="margin-top:10px"><input id="newItem" placeholder="Add checklist item…" style="flex:1" onkeydown="if(event.key==='Enter')addItem()">
+   <button class="ghost" onclick="addItem()">Add item</button>
+   <button class="ghost" onclick="copySummary()">Copy summary</button>
+   <button class="del" onclick="delDeadline()">Delete deadline</button></div>`+
   `<h3>Evidence, checked live</h3><div class="ev">`+
-  evBox('GitHub',gh,gh.repo?`<div><b>${esc(gh.repo)}</b> · ${gh.public?'public':'private'}</div>${gh.description?`<div>${esc(gh.description)}</div>`:''}${gh.homepage?`<div>Homepage: ${esc(gh.homepage)}</div>`:''}`:'')+
+  evBox('GitHub',gh,gh.repo?`<div><b>${esc(gh.repo)}</b> · ${gh.public?'public':'private'}</div>${gh.description?`<div>${esc(gh.description)}</div>`:''}${gh.pushedAt?`<div>Last push: ${when(gh.pushedAt)}</div>`:''}${gh.homepage?`<div>Homepage: ${esc(gh.homepage)}</div>`:''}`:'')+
   evBox('Box (partner)',box,box.items?`<div>${box.total} item(s) in root folder:</div><ul>${box.items.slice(0,6).map(x=>`<li>${esc(x.name)} <span style="color:var(--muted)">(${esc(x.type)})</span></li>`).join('')||'<li>empty — add rules docs here</li>'}</ul>${box.citation?`<div style="margin-top:6px"><b>Read back:</b> ${esc(box.citation.name)} — “${esc(box.citation.excerpt)}…”</div>`:''}`:'')+
   evBox('Live site',live,live.url?`<div>${esc(live.url)}${live.status?' · HTTP '+live.status:''}</div>`:'')+
-  evBox('Voice / memory', {state:'unavailable',via:'Deepgram + Pinecone connectors not configured on this Sprite yet'},'<div>Browser voice fallback only. Nothing simulated.</div>')+
+  evBox('Voice (Deepgram)', dg?{state:'live',via:'Sprites connector gateway (no key on box)'}:{state:'unavailable',via:'Deepgram connector not configured on this Sprite yet'},dg?'<div>Ask answers are spoken by Deepgram Aura via the gateway.</div>':'<div>Browser voice fallback only. Nothing simulated.</div>')+
   `</div>`;}
 async function toggle(id,done){await j('/api/items/'+id,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({status:done?'done':'missing'})});load()}
+async function addItem(){const v=$('newItem').value.trim();if(!v||cur==null)return;
+ const r=await j('/api/items',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({deadline_id:cur,label:v})});
+ if(r.id)load()}
+async function delItem(id){if(!confirm('Delete this checklist item?'))return;
+ await j('/api/items/'+id,{method:'DELETE'});load()}
+async function delDeadline(){if(cur==null||!confirm('Delete this whole deadline and its checklist?'))return;
+ await j('/api/deadlines/'+cur,{method:'DELETE'});cur=null;load()}
+async function copySummary(){const a=await j('/api/audit?id='+cur);
+ const txt=`${a.deadline.title} — ${a.readiness}% ready, due ${when(a.deadline.due)}\n`+
+  a.deadline.items.map(i=>`${i.status==='done'?'[x]':'[ ]'} ${i.label}`).join('\n')+
+  `\nGitHub: ${a.github.state} · Box: ${a.box.state} · Live: ${a.live.state}\nvia Munshi on a Fly Sprite`;
+ try{await navigator.clipboard.writeText(txt);$('ans').textContent='Summary copied. Paste it anywhere.'}
+ catch(e){$('ans').textContent=txt}}
+async function tour(){const steps=[
+  ['nextStrip','1. Next action — the single most urgent missing item, always on top.'],
+  ['list','2. The ledger — real deadlines in SQLite on the Sprite disk.'],
+  ['audit','3. Audit — DONE/MISSING stamps, evidence checked live via GitHub + Box connectors.'],
+  ['q','4. Ask Munshi — “kya bacha hai?” in Hindi or English, nearest first.'],
+  ['proof','5. Snow-globe proof — provider keys on this box: NONE. Gateway holds them.']];
+ for(const[id,msg]of steps){document.querySelectorAll('.tour-hl').forEach(e=>e.classList.remove('tour-hl'));
+  const el=$(id);if(el){el.classList.add('tour-hl');el.scrollIntoView({behavior:'smooth',block:'center'})}
+  $('ans').textContent=msg;await new Promise(r=>setTimeout(r,2600))}
+ document.querySelectorAll('.tour-hl').forEach(e=>e.classList.remove('tour-hl'));
+ $('ans').textContent='Tour done. Try Ugly Sweater mode (top right).'}
 async function add(){if(!$('t').value||!$('due').value){alert('Title and due date needed');return}
  await j('/api/deadlines',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({title:$('t').value,due:new Date($('due').value).toISOString(),repo:$('repo').value})});
  $('t').value=$('repo').value='';load()}
 async function ask(){const q=$('q').value;const r=await j('/api/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({q})});
  $('ans').textContent=r.answer;
+ // Deepgram via Sprites connector when configured; honest browser-voice fallback.
+ try{const s=await fetch('/api/speak',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:r.answer})});
+  if(s.ok){const a=new Audio(URL.createObjectURL(await s.blob()));a.play();return}}catch(e){}
  try{const u=new SpeechSynthesisUtterance(r.answer);u.lang=/[\u0900-\u097F]|kya|bacha|hai/i.test(q)?'hi-IN':'en-IN';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 function voice(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!R){$('ans').textContent='Voice input is not supported in this browser — type instead. Deepgram will come via its connector, not a fake.';return}
