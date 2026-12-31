@@ -152,8 +152,8 @@ http.createServer(async(req,res)=>{const u=new URL(req.url,'http://x');
       if(txt&&!brainAnswerOk(q,ledger,txt))brainFail='OpenRouter answer failed grounding check';
       if(txt&&brainAnswerOk(q,ledger,txt))return json(res,200,{answer:txt,brain:'OpenRouter via Sprites connector gateway (no key on box)',ruleAnswer:rule,voice:voiceFor(txt)==='deepgram'?'Deepgram via connector (English answers)':'browser Hindi voice (labelled)'})}
     }catch{/* fall through to rule answer */}}
-   return json(res,200,{answer:rule,brain:'rule-based ledger answer ('+brainFail+')',
-    voice:gateway('deepgram')?'Deepgram via connector':'browser voice fallback; Deepgram only via connector when configured'})}
+   return json(res,200,{answer:rule,brain:brainFail.startsWith('Hindi')?brainFail:'rule-based ledger answer ('+brainFail+')',
+    voice:voiceFor(rule)==='browser-hi'?'browser Hindi voice (labelled)':gateway('deepgram')?'Deepgram via connector':'browser voice fallback; Deepgram only via connector when configured'})}
   if(u.pathname==='/api/speak'&&req.method==='POST'){if(!rateOk(req,'speak',30))return json(res,429,{error:'rate limit — wait a minute'});
    const b=await body(req),text=String(b.text||'').slice(0,400);
    if(!text)return json(res,400,{error:'text required'});
