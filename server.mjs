@@ -1,5 +1,5 @@
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import {DatabaseSync} from 'node:sqlite';
-import {readiness,missing,answerQuestion,nextAction,keyEnvNames,parseRepo,validPublicUrl,pinOk,pickBoxDoc,brainAnswerOk,voiceFor} from './lib.mjs';
+import {readiness,missing,answerQuestion,nextAction,keyEnvNames,parseRepo,validPublicUrl,pinOk,pickBoxDoc,brainAnswerOk,voiceFor,isHindi} from './lib.mjs';
 const PORT=process.env.PORT||8080, DB=process.env.MUNSHI_DB||path.join(process.cwd(),'munshi.db');
 const BOOT=new Date().toISOString();
 const db=new DatabaseSync(DB);
@@ -142,7 +142,7 @@ http.createServer(async(req,res)=>{const u=new URL(req.url,'http://x');
    const rule=answerQuestion(q,ledger);
    // OpenRouter brain via connector when configured: grounded ONLY in the ledger
    // + rule answer; any failure falls back to the rule answer, labelled.
-   const base=gateway('openrouter');let brainFail=base?'OpenRouter brain unavailable/slow':'OpenRouter connector not configured';
+   const base=isHindi(q)?null:gateway('openrouter');let brainFail=isHindi(q)?'Hindi rule answer (instant, verified)':base?'OpenRouter brain unavailable/slow':'OpenRouter connector not configured';
    if(base){try{const r=await fetch(base.replace(/\/$/,'')+'/v1/chat/completions',{method:'POST',
       headers:{'content-type':'application/json'},signal:AbortSignal.timeout(12000),
       body:JSON.stringify({model:process.env.MUNSHI_MODEL||'openrouter/free',max_tokens:1200,messages:[
