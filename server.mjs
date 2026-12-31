@@ -138,7 +138,7 @@ http.createServer(async(req,res)=>{const u=new URL(req.url,'http://x');
     gatewayProviders:PROVIDERS.filter(p=>gateway(p)),
     database:'SQLite on Sprite disk',checkpoints:'sprite-env managed',started:BOOT})}
   if(u.pathname==='/api/ask'&&req.method==='POST'){if(!rateOk(req,'ask',60))return json(res,429,{error:'rate limit — wait a minute'});
-   const b=await body(req),q=String(b.q||'').slice(0,300),ledger=all();
+   const b=await body(req),q=String(b.q||b.question||'').slice(0,300),ledger=all();
    const rule=answerQuestion(q,ledger);
    // OpenRouter brain via connector when configured: grounded ONLY in the ledger
    // + rule answer; any failure falls back to the rule answer, labelled.
