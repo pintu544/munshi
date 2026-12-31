@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert';
-import {readiness,missing,answerQuestion,nextAction,parseRepo,keyEnvNames,relDue,fmtDue,esc,validPublicUrl,pinHash,pinOk,isHindi} from '../lib.mjs';
+import {readiness,missing,answerQuestion,nextAction,parseRepo,keyEnvNames,relDue,fmtDue,esc,validPublicUrl,pinHash,pinOk,isHindi,pickBoxDoc,brainAnswerOk,voiceFor} from '../lib.mjs';
 test('readiness',()=>{assert.equal(readiness([{status:'done'},{status:'missing'}]),50);assert.equal(readiness([]),0)});
 test('hindi answer short + Devanagari',()=>{const a=answerQuestion('kya bacha hai',[{title:'X',due:'2027-01-01',items:[{label:'video',status:'missing'}]}]);
  assert.match(a,/बचा है/);assert.match(a,/video/);assert.ok(a.split(/\s+/).length<30,a)});
@@ -30,3 +30,25 @@ test('nextAction',()=>{const n=nextAction(DL,new Date('2026-12-30'));
  assert.equal(n.action,'video');assert.equal(n.missingCount,1);assert.equal(n.overdue,false);
  assert.equal(nextAction([{title:'X',due:'2027-01-01',items:[{label:'a',status:'done'}]}]),null)});
 test('default munshi ask = nearest, not Hack-mas title match',()=>{const a=answerQuestion('Munshi, kya bacha hai?',DL);assert.match(a,/SignBridge/)});
+
+test('default ask skips completed earliest deadline',()=>{
+ const dl=[{title:'Done First',due:'2027-01-01',items:[{label:'a',status:'done'}]},
+  {title:'Open Second',due:'2027-01-02',items:[{label:'b',status:'missing'}]}];
+ const a=answerQuestion('Munshi, kya bacha hai?',dl);
+ assert.match(a,/Open Second/);assert.doesNotMatch(a,/Done First/)});
+test('box citation requires a real filename match',()=>{
+ const entries=[{name:'fly-hackmas-rules.txt',type:'file',id:'1'},
+  {name:'signbridge-requirements.txt',type:'file',id:'2'},
+  {name:'munshi-submission-pack.txt',type:'file',id:'3'}];
+ assert.equal(pickBoxDoc('Fly Hack-mas Munshi',entries).id,'1');
+ assert.equal(pickBoxDoc('SignBridge submission',entries).id,'2');
+ assert.equal(pickBoxDoc('MedDroid submission',entries),null);
+ assert.equal(pickBoxDoc('ClaimCheck Cognizant',entries),null)});
+test('brain grounding guard',()=>{
+ assert.equal(brainAnswerOk('Munshi, kya bacha hai?',DL,'SignBridge video bacha hai'),true);
+ assert.equal(brainAnswerOk('Munshi, kya bacha hai?',DL,'MedDroid video bacha hai'),false);
+ assert.equal(brainAnswerOk('sab batao',DL,'sab kuch'),true);
+ assert.equal(brainAnswerOk('kya bacha hai',DL,''),false)});
+test('voice routing by script',()=>{
+ assert.equal(voiceFor('SignBridge video missing'),'deepgram');
+ assert.equal(voiceFor('बचा है: video'),'browser-hi')});

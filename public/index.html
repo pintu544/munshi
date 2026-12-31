@@ -1,192 +1,461 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Munshi — submission-readiness agent on a Fly Sprite</title>
-<meta name="description" content="Munshi lives on a Fly Sprite, audits hackathon submission readiness against real deadlines, and checks GitHub + Box evidence through Sprites connectors — no provider key on the box.">
+<meta name="description" content="Munshi lives on a Fly Sprite, audits hackathon submission readiness against real deadlines, and checks GitHub, Box, Deepgram and OpenRouter evidence through Sprites connectors — no provider key on the box.">
+<meta name="theme-color" content="#0b241a">
 <meta property="og:title" content="Munshi — submission-readiness agent on a Fly Sprite">
-<meta property="og:description" content="Real deadlines, DONE/MISSING stamps, GitHub + Box evidence live via Sprites connectors. Keys on box: NONE.">
-<meta property="og:type" content="website"><meta name="twitter:card" content="summary">
+<meta property="og:description" content="Real deadlines, DONE/MISSING stamps, evidence live via 4 Sprites connectors. Keys on box: NONE.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://munshiagent.xyz/">
+<meta name="twitter:card" content="summary">
+<link rel="canonical" href="https://munshiagent.xyz/">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Public+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@500;700&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%230b241a'/%3E%3Ctext x='50' y='72' font-size='62' text-anchor='middle' fill='%23c9a227' font-family='Georgia'%3EM%3C/text%3E%3C/svg%3E">
 <style>
-:root{--bg:#0b241a;--bg2:#103324;--paper:#f6efdb;--paper2:#fffaf0;--ink:#1d2a20;--muted:#5c6b5e;--brass:#c9a227;--red:#b3261e;--green:#1e7d46;--line:#d8cba6}
-*{box-sizing:border-box}body{margin:0;font-family:Georgia,'Times New Roman',serif;background:radial-gradient(1200px 600px at 20% -10%,var(--bg2),var(--bg));color:var(--paper);min-height:100vh}
-header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:18px 24px;border-bottom:3px double var(--brass)}
-h1{margin:0;font-size:38px;letter-spacing:.5px;line-height:1}h1 .dev{color:var(--brass);font-size:24px}
-h1 small{display:block;font-size:13.5px;font-weight:normal;opacity:.88;margin-top:6px;letter-spacing:.2px}
-.head-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.pill{border:1px solid var(--brass);color:var(--paper);border-radius:999px;padding:6px 12px;font-size:13px}
+:root{
+ --bg:#0b241a;--bg2:#123626;--paper:#f7f0dc;--paper2:#fffaf0;--ink:#1c2a20;--muted:#4d5f52;
+ --brass:#c9a227;--brass-ink:#7a5f00;--red:#a81f18;--green:#17663a;--line:#d8cba6;--focus:#e8c84a;
+ --serif:"Fraunces","Noto Sans Devanagari",Georgia,serif;
+ --sans:"Public Sans","Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;
+ --radius:14px;--shadow:0 10px 28px rgba(0,0,0,.38);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:var(--sans);font-size:16px;line-height:1.5;background:radial-gradient(1200px 620px at 18% -10%,var(--bg2),var(--bg));color:var(--paper);min-height:100vh;-webkit-tap-highlight-color:rgba(201,162,39,.35)}
+::selection{background:var(--brass);color:#1c2a20}
+.skip{position:absolute;left:16px;top:-60px;z-index:50;background:var(--brass);color:#1c2a20;font-weight:700;padding:12px 18px;border-radius:0 0 10px 10px;transition:top .16s ease-out}
+.skip:focus{top:0}
+a{color:#14532d;text-underline-offset:3px}
+button{font-family:inherit;font-size:15px;font-weight:600;background:var(--brass);color:#1c2a20;border:1px solid var(--brass);min-height:44px;padding:10px 16px;border-radius:10px;cursor:pointer;touch-action:manipulation;transition:background-color .16s ease-out,transform .16s ease-out,border-color .16s ease-out}
+button:active{transform:scale(.98)}
+button[disabled]{opacity:.55;cursor:wait;transform:none}
+@media(hover:hover){button:hover{background:#dcb63a}.ghost:hover{background:rgba(201,162,39,.14)}}
+.ghost{background:transparent;color:var(--ink);border-color:#b7a97f}
+.head-btn{background:transparent;color:var(--paper);border-color:var(--brass)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:6px}
+.card :focus-visible{outline-color:var(--brass-ink)}
+input{font-family:inherit;font-size:16px;width:100%;min-height:48px;padding:11px 12px;border-radius:10px;border:1px solid #a89468;background:#fff;color:var(--ink);caret-color:var(--brass-ink)}
+input::placeholder{color:#6b7a6e;opacity:1}
+label{display:block;font-size:13.5px;font-weight:600;margin:12px 0 5px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+header{position:sticky;top:0;z-index:20;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 24px;border-bottom:3px double var(--brass);background:rgba(11,36,26,.94);backdrop-filter:blur(8px)}
+h1{margin:0;font-family:var(--serif);font-size:clamp(30px,4.5vw,42px);letter-spacing:-.02em;line-height:1.05;text-wrap:balance}
+h1 .dev{color:var(--brass);font-size:.62em;font-weight:700}
+h1 small{display:block;font-family:var(--sans);font-size:13.5px;font-weight:500;opacity:.92;margin-top:5px;letter-spacing:0}
+.head-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--brass);border-radius:999px;padding:8px 13px;font-size:13px;font-variant-numeric:tabular-nums}
+.dot{width:9px;height:9px;border-radius:50%;background:#7ee2a8;flex:0 0 auto}
 .pill b{color:#7ee2a8}
-button{background:var(--brass);color:#1d2a20;border:0;padding:9px 14px;border-radius:8px;cursor:pointer;font-weight:bold;font-family:inherit}
-button:hover{filter:brightness(1.08)}button:focus-visible,input:focus-visible,.due:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
-.verified{color:var(--green);font-size:12px;font-weight:bold}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
-main{display:grid;grid-template-columns:320px 1fr 350px;gap:16px;padding:18px;max-width:1440px;margin:0 auto}
-@media(max-width:1000px){main{grid-template-columns:1fr}}
-.card{background:linear-gradient(var(--paper2),var(--paper));color:var(--ink);border-radius:12px;padding:18px;box-shadow:0 6px 24px #0007;border-top:4px solid var(--brass)}
-.card h2{margin:0 0 12px;font-size:19px}.card h3{margin:18px 0 8px;font-size:15px}
-.due{cursor:pointer;padding:12px 10px;border-bottom:1px solid var(--line);border-radius:8px}
-.due:hover{background:#fff9}.due.active{background:#fff;outline:1px solid var(--brass)}
-.due b{font-size:16px}.due .when{color:var(--muted);font-size:13px;margin:3px 0}
-.bar{height:8px;background:#e3d7b8;border-radius:99px;overflow:hidden;margin:7px 0 4px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--green),#35b06a)}
-.meta{font-size:13px}.meta .miss{color:var(--red);font-weight:bold}.meta .ready{color:var(--green);font-weight:bold}
-.item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px dashed var(--line)}
-.item input{width:18px;height:18px;margin-top:2px;accent-color:var(--green)}
-.item .lbl{flex:1}.item .rule{color:var(--muted);font-size:13px;font-style:italic}
-.stamp{color:var(--red);border:2px solid var(--red);padding:1px 7px;border-radius:4px;font-family:ui-monospace,monospace;font-size:11px;font-weight:bold;transform:rotate(-2deg);white-space:nowrap}
-.done{color:var(--green);border:2px solid var(--green);padding:1px 7px;border-radius:4px;font-family:ui-monospace,monospace;font-size:11px;font-weight:bold;transform:rotate(-2deg);white-space:nowrap}
-.ev{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:600px){.ev{grid-template-columns:1fr}}
-.evbox{border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff8;font-size:13.5px}
-.evbox h4{margin:0 0 6px;font-size:14px}.live{color:var(--green);font-weight:bold}.unav{color:var(--muted);font-weight:bold}
-.evbox ul{margin:6px 0 0;padding-left:18px}.evbox a{color:#14532d}
-input[type=text],input:not([type]){width:100%;padding:10px;border-radius:8px;border:1px solid #b7a97f;margin:5px 0;font-family:inherit;background:#fff}
-.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:0 0 auto}
-#ans{font-size:15px;line-height:1.55;background:#fff8;border-left:4px solid var(--brass);padding:10px 12px;border-radius:0 8px 8px 0;min-height:24px}
-.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:13.5px}
-.kv b{text-align:right}.none{color:var(--green);font-family:ui-monospace,monospace}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.chip{font-size:12px;border-radius:999px;padding:4px 10px;border:1px solid var(--line);background:#fff}
-.chip.on{border-color:var(--green);color:var(--green);font-weight:bold}.chip.off{color:var(--muted)}
-footer{padding:6px 24px 26px;text-align:center;opacity:.85;font-size:13px}
-.lights{display:none;justify-content:center;gap:14px;padding:10px}.lights i{width:14px;height:14px;border-radius:50%;display:block}
-body.sweater{background:repeating-linear-gradient(45deg,#a00 0 42px,#075e07 42px 84px);font-family:"Comic Sans MS","Chalkboard SE",cursive}
-body.sweater .card{border:6px dashed #7a5c00;background:#fff8e6;color:#241a00;transform:rotate(-.6deg)}
-.nextstrip{max-width:1440px;margin:14px auto 0;padding:0 18px}
-.nextstrip .inner{background:linear-gradient(90deg,#173d2a,#0f2c1e);border:1px solid var(--brass);border-radius:12px;padding:12px 18px;font-size:16px}
-.nextstrip b{color:#7ee2a8}.nextstrip .act{color:#ffe08a;font-weight:bold}
-.del{background:transparent;border:0;color:var(--red);font-size:15px;padding:2px 6px}
-.tour-hl{outline:4px solid var(--brass)!important;outline-offset:3px}
-body.sweater h1{color:#ffe600;text-shadow:3px 3px #f0f}body.sweater .lights{display:flex}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.wrap{max-width:1440px;margin:0 auto;padding:16px 18px 8px}
+.nextstrip{border:1px solid var(--brass);border-radius:var(--radius);background:linear-gradient(90deg,#173d2a,#0f2c1e);padding:16px 20px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;box-shadow:var(--shadow)}
+.nextstrip .k{font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#ffe08a}
+.nextstrip .act{font-family:var(--serif);font-size:clamp(20px,3vw,27px);line-height:1.2;text-wrap:balance}
+.nextstrip .sub{font-size:14.5px;opacity:.95}
+.nextstrip .count{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
+.nextstrip .count b{display:block;font-family:var(--serif);font-size:clamp(24px,3.4vw,34px);line-height:1;color:#7ee2a8}
+.nextstrip .count span{font-size:12.5px;opacity:.9}
+.nextstrip .overdue{color:#ffb4ab;font-weight:700}
+main{display:grid;gap:16px;padding:16px 0 4px;grid-template-columns:320px minmax(0,1fr) 360px;grid-template-areas:"ledger audit side";align-items:start}
+#ledgerCard{grid-area:ledger}#auditCard{grid-area:audit}#side{grid-area:side;display:grid;gap:16px;min-width:0}
+@media(max-width:1080px){main{grid-template-columns:1fr;grid-template-areas:"audit" "side" "ledger"}}
+.card{background:linear-gradient(var(--paper2),var(--paper));color:var(--ink);border:1px solid var(--line);border-top:4px solid var(--brass);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);min-width:0}
+.card h2{margin:0 0 6px;font-family:var(--serif);font-size:22px;letter-spacing:-.01em;text-wrap:balance;scroll-margin-top:110px}
+.card h3{margin:22px 0 8px;font-size:16px}
+.lede{margin:0 0 14px;color:var(--muted);font-size:14px}
+.hint{font-size:13px;color:var(--muted);margin:10px 0 0}
+.due{display:block;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:10px;padding:13px 12px;color:var(--ink);font-weight:400;min-height:44px}
+@media(hover:hover){.due:hover{background:rgba(255,255,255,.65)}}
+.due.active{background:#fff;box-shadow:inset 0 0 0 2px var(--brass)}
+.due .t{font-weight:700;font-size:16px;display:flex;gap:8px;align-items:baseline;justify-content:space-between}
+.urg{font-size:11.5px;font-weight:700;letter-spacing:.04em;padding:2px 8px;border-radius:999px;white-space:nowrap;border:1px solid}
+.urg.soon{color:var(--red);border-color:var(--red);background:#fdecea}
+.urg.week{color:var(--brass-ink);border-color:var(--brass-ink);background:#fdf6dd}
+.urg.later{color:var(--muted);border-color:#b7a97f;background:#fff}
+.when{color:var(--muted);font-size:13.5px;margin:3px 0;font-variant-numeric:tabular-nums}
+.bar{height:9px;background:#e3d7b8;border-radius:99px;overflow:hidden;margin:8px 0 5px}
+.bar i{display:block;height:100%;background:var(--green);border-radius:99px;transition:width .45s cubic-bezier(.22,1,.36,1)}
+.meta{font-size:13.5px;font-variant-numeric:tabular-nums}
+.meta .miss{color:var(--red);font-weight:700}.meta .ready{color:var(--green);font-weight:700}
+.item{display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line)}
+.item label{flex:1;display:flex;gap:11px;align-items:center;margin:0;padding:8px 4px;font-size:15.5px;font-weight:500;cursor:pointer;min-height:44px;min-width:0;overflow-wrap:anywhere}
+.item input[type=checkbox]{width:22px;height:22px;flex:0 0 auto;margin:0;accent-color:var(--green);cursor:pointer}
+.item .rule{display:block;color:var(--muted);font-size:13px;font-style:italic;font-weight:400}
+.verified{color:var(--green);font-size:12.5px;font-weight:700}
+.stamp,.done{padding:2px 8px;border-radius:4px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;font-weight:700;letter-spacing:.05em;transform:rotate(-2deg);white-space:nowrap;border:2px solid}
+.stamp{color:var(--red);border-color:var(--red)}
+.done{color:var(--green);border-color:var(--green)}
+.del{background:transparent;border:0;color:var(--red);min-width:44px;min-height:44px;padding:8px;display:inline-flex;align-items:center;justify-content:center}
+.del svg{width:18px;height:18px}
+.ev{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:620px){.ev{grid-template-columns:1fr}}
+.evbox{border:1px solid var(--line);border-radius:12px;padding:14px;background:rgba(255,255,255,.72);font-size:14px;min-width:0;overflow-wrap:anywhere}
+.evbox h4{margin:0 0 7px;font-size:14.5px;display:flex;align-items:center;gap:8px}
+.evbox h4 svg{width:18px;height:18px;flex:0 0 auto;color:var(--brass-ink)}
+.live{color:var(--green);font-weight:700}.unav{color:var(--muted);font-weight:700}
+.via{color:var(--muted);font-size:12.5px;margin-bottom:6px}
+.evbox ul{margin:6px 0 0;padding-left:18px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row input{flex:1;min-width:180px;width:auto}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.chip{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;border-radius:999px;padding:7px 12px;border:1px solid #b7a97f;background:#fff;color:var(--ink);min-height:36px}
+button.chip{min-height:44px;cursor:pointer}
+.chip .cdot{width:8px;height:8px;border-radius:50%;background:#9aa79d;flex:0 0 auto}
+.chip.on{border-color:var(--green);color:var(--green)}.chip.on .cdot{background:var(--green)}
+.chip.off{color:var(--muted)}
+#ans{font-size:16px;line-height:1.6;background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 15px;min-height:52px;margin:12px 0 8px;overflow-wrap:anywhere}
+#ansSource{font-size:12.5px;color:var(--muted);margin:0}
+.kv{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.kv b{text-align:right;overflow-wrap:anywhere}.none{color:var(--green);font-family:ui-monospace,SFMono-Regular,monospace}
+details{margin-top:18px;border-top:1px solid var(--line);padding-top:6px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;padding:8px 2px}
+.err{color:var(--red);font-weight:600;font-size:14px;min-height:20px;margin:8px 0 0}
+.skel{border-radius:10px;background:linear-gradient(100deg,#e9dfc4 40%,#fff6df 50%,#e9dfc4 60%);background-size:200% 100%;animation:shimmer 1.4s linear infinite;height:64px;margin:10px 0}
+@keyframes shimmer{to{background-position:-200% 0}}
+.empty{border:1.5px dashed #b7a97f;border-radius:12px;padding:18px;text-align:center;color:var(--muted)}
+footer{padding:14px 24px 30px;text-align:center;opacity:.92;font-size:13.5px;max-width:900px;margin:0 auto}
+.lights{display:none;justify-content:center;gap:16px;padding:12px 10px 0}
+.lights i{width:14px;height:14px;border-radius:50%;display:block;animation:blink 1.1s ease-in-out infinite alternate}
+.lights i:nth-child(2n){animation-delay:.35s}.lights i:nth-child(3n){animation-delay:.7s}
+@keyframes blink{from{opacity:.45}to{opacity:1}}
+body.sweater{background:repeating-linear-gradient(45deg,#8f0f0f 0 42px,#075e07 42px 84px)}
+body.sweater .card{border:5px dashed #7a5c00;background:#fff8e6;color:#241a00}
+body.sweater h1{color:#ffe600;text-shadow:3px 3px #c2189b}
+body.sweater .lights{display:flex}
+body.sweater header{background:rgba(60,0,40,.94)}
+.tour-hl{outline:4px solid var(--focus)!important;outline-offset:3px}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,16px);z-index:40;background:#10291c;color:var(--paper);border:1px solid var(--brass);border-radius:12px;padding:12px 18px;font-size:14.5px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s ease-out,transform .2s ease-out;max-width:min(92vw,560px);text-align:center;box-shadow:var(--shadow)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+dialog{border:1px solid var(--brass);border-radius:16px;background:var(--paper2);color:var(--ink);padding:24px;max-width:min(92vw,400px);box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(4,18,12,.66)}
+dialog h2{margin:0 0 6px;font-family:var(--serif)}
+@media(max-width:640px){
+ header{padding:10px 14px}h1 small{display:none}.wrap{padding:12px 12px 4px}.card{padding:16px}
+ .card h2{font-size:20px}.pill{padding:6px 10px}
+ .nextstrip .count{margin-left:0;text-align:left}
+ .head-right{width:100%}.head-right button{flex:1}
+}
+@media(prefers-reduced-motion:reduce){
+ html{scroll-behavior:auto}
+ *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
 </style></head><body>
+<a class="skip" href="#auditCard">Skip to readiness audit</a>
 <header>
-<h1>Munshi <span class="dev">मुंशी</span><small>Submission-readiness clerk · lives on a Fly Sprite · provider keys never on the box</small></h1>
-<div class="head-right"><span class="pill" id="status">waking the Sprite…</span>
-<button class="ghost" id="lockBtn" onclick="unlock()" style="color:var(--paper);border-color:var(--brass)">Unlock edits</button>
-<button class="ghost" onclick="tour()" style="color:var(--paper);border-color:var(--brass)">Demo tour</button>
-<button onclick="document.body.classList.toggle('sweater')">Ugly Sweater mode</button></div>
+<h1>Munshi <span class="dev" lang="hi">मुंशी</span><small>Submission-readiness clerk · lives on a Fly Sprite · provider keys never on the box</small></h1>
+<div class="head-right">
+<span class="pill" id="connPill" hidden></span>
+<span class="pill" id="status" role="status"><span class="dot" aria-hidden="true"></span><span>Waking the Sprite…</span></span>
+<button class="head-btn" id="lockBtn" type="button">Unlock edits</button>
+<button class="head-btn" id="tourBtn" type="button">Demo tour</button>
+<button id="sweaterBtn" type="button" aria-pressed="false">Ugly Sweater mode</button>
+</div>
 </header>
-<div class="nextstrip"><div class="inner" id="nextStrip">Munshi is checking what is due first…</div></div>
-<div class="lights" aria-hidden="true"><i style="background:#ff3b30"></i><i style="background:#34c759"></i><i style="background:#ffcc00"></i><i style="background:#ff3b30"></i><i style="background:#34c759"></i><i style="background:#ffcc00"></i><i style="background:#ff3b30"></i><i style="background:#34c759"></i></div>
-<main>
-<section class="card"><h2>Due next — real deadlines</h2><div id="list">Loading ledger…</div>
-<h3>Add to the ledger</h3>
-<input id="t" placeholder="Title, e.g. Hackathon submission">
-<input id="due" type="datetime-local" style="width:100%;padding:10px;border-radius:8px;border:1px solid #b7a97f;margin:5px 0;font-family:inherit;background:#fff">
-<input id="repo" placeholder="GitHub repo URL (optional)">
-<button onclick="add()">Add deadline</button>
-<p style="font-size:12.5px;color:var(--muted)">Public page is read-only. Edits need the admin PIN (Unlock edits, top right).</p></section>
+<div class="lights" aria-hidden="true"><i style="background:#ff3b30"></i><i style="background:#34c759"></i><i style="background:#ffcc00"></i><i style="background:#4da3ff"></i><i style="background:#ff3b30"></i><i style="background:#34c759"></i><i style="background:#ffcc00"></i><i style="background:#4da3ff"></i></div>
+<div class="wrap">
+<section class="nextstrip" id="nextStrip" aria-live="polite"><div><div class="k">Next action</div><div class="act">Munshi is checking what is due first…</div></div></section>
+<main id="main">
+<section class="card" id="ledgerCard" aria-labelledby="ledgerH">
+<h2 id="ledgerH">Due next — real deadlines</h2>
+<p class="lede">Nearest first. Pick one to audit its evidence.</p>
+<div id="list" aria-busy="true"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+<details>
+<summary>Add to the ledger</summary>
+<form id="addForm">
+<label for="t">Title</label>
+<input id="t" name="title" autocomplete="off" placeholder="e.g. Hackathon submission…" required>
+<label for="due">Due date &amp; time (IST)</label>
+<input id="due" name="due" type="datetime-local" required>
+<label for="repo">GitHub repo URL <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+<input id="repo" name="repo" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://github.com/owner/repo…">
+<p class="err" id="addErr" role="alert"></p>
+<button type="submit">Add deadline</button>
+<p class="hint">Public page is read-only. Edits need the admin PIN — Unlock edits, top right.</p>
+</form>
+</details>
+</section>
 
-<section class="card"><h2 id="auditTitle">Readiness audit</h2><div id="audit">Pick a deadline from the ledger.</div></section>
+<section class="card" id="auditCard" aria-labelledby="auditTitle" tabindex="-1">
+<h2 id="auditTitle">Readiness audit</h2>
+<div id="audit" aria-busy="true"><div class="skel"></div><div class="skel"></div><p class="hint">Checking GitHub, Box and the live site…</p></div>
+</section>
 
-<aside>
-<section class="card"><h2>Ask Munshi</h2>
-<input id="q" value="Munshi, kya bacha hai?" onkeydown="if(event.key==='Enter')ask()">
-<div class="row"><button onclick="ask()">Ask</button><button class="ghost" onclick="voice()">Speak (browser voice)</button></div>
-<p id="ans" aria-live="polite">Munshi reads the ledger and answers what is still missing, nearest deadline first. Try: “SignBridge ka kya bacha hai?” or “sab batao”.</p>
-<p style="font-size:12.5px;color:var(--muted)">Voice today: browser speech, labelled honestly. Deepgram joins only when its Sprites connector is configured — never faked.</p></section>
+<div id="side">
+<section class="card" aria-labelledby="askH">
+<h2 id="askH">Ask Munshi</h2>
+<p class="lede">Hindi or English, nearest deadline first.</p>
+<div class="chips" role="group" aria-label="Example questions">
+<button class="chip" type="button" data-q="Munshi, kya bacha hai?">Kya bacha hai?</button>
+<button class="chip" type="button" data-q="SignBridge ka kya bacha hai?">SignBridge?</button>
+<button class="chip" type="button" data-q="sab batao">Sab batao</button>
+</div>
+<form id="askForm">
+<label for="q">Your question</label>
+<input id="q" name="q" autocomplete="off" value="Munshi, kya bacha hai?">
+<div class="row" style="margin-top:10px">
+<button type="submit" id="askBtn">Ask Munshi</button>
+<button class="ghost" type="button" id="micBtn">Speak question</button>
+<button class="ghost" type="button" id="stopBtn" hidden>Stop voice</button>
+</div>
+</form>
+<p id="ans" aria-live="polite">Munshi reads the ledger and answers what is still missing.</p>
+<p id="ansSource">Brain: OpenRouter via Sprites connector, grounded in the ledger · Voice: Deepgram Aura for English, labelled browser Hindi voice for Hindi.</p>
+</section>
 
-<section class="card" style="margin-top:16px"><h2>Snow-globe proof</h2><div id="proof">Checking the box…</div>
-<div class="chips" id="conn"></div>
+<section class="card" aria-labelledby="proofH">
+<h2 id="proofH">Snow-globe proof</h2>
+<p class="lede">The keys stay with the gateway. This box holds none.</p>
+<div id="proof" aria-busy="true"><div class="skel"></div></div>
+<div class="chips" id="conn" aria-label="Connector status"></div>
 <h3>Checkpoint undo demo</h3>
-<div class="row"><button class="ghost" onclick="snap()">Snapshot checklist</button>
-<button class="ghost" onclick="scramble()">Scramble it</button>
-<button onclick="restore()">Undo / restore</button></div>
-<p style="font-size:12.5px;color:var(--muted)">Local DB snapshot for the checklist; the Sprite itself is checkpointed separately with sprite-env.</p></section>
-</aside>
+<div class="row">
+<button class="ghost" type="button" id="snapBtn">Snapshot checklist</button>
+<button class="ghost" type="button" id="scrambleBtn">Scramble it</button>
+<button type="button" id="restoreBtn">Undo / restore</button>
+</div>
+<p class="hint">Local DB snapshot for the checklist; the Sprite itself is checkpointed separately with sprite-env. Scramble auto-snapshots first.</p>
+</section>
+</div>
 </main>
-<footer>Built during Fly Hack-mas 2026 (26 Dec 2026 – 1 Jan 2027) · GitHub + Box evidence via Sprites connector gateway, no Authorization header from this app · unavailable connectors are labelled, never simulated</footer>
+</div>
+<footer>Built during Fly Hack-mas 2026 (26 Dec 2026 – 1 Jan 2027) · GitHub, Box, Deepgram &amp; OpenRouter evidence via the Sprites connector gateway, no Authorization header from this app · unavailable connectors are labelled, never simulated</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="pinDialog" aria-labelledby="pinH">
+<h2 id="pinH">Unlock edits</h2>
+<p class="hint" style="margin:0 0 6px">Owner only. The PIN stays in this browser session; the Sprite stores only its hash.</p>
+<form method="dialog" id="pinForm">
+<label for="pinInput">Admin PIN</label>
+<input id="pinInput" name="pin" type="password" inputmode="numeric" autocomplete="current-password" spellcheck="false" required>
+<div class="row" style="margin-top:16px">
+<button type="submit">Unlock</button>
+<button class="ghost" type="button" id="pinCancel">Cancel</button>
+</div>
+</form>
+</dialog>
 <script>
-let cur=null;
+let cur=null,audio=null,touring=false;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pin=()=>sessionStorage.getItem('munshiPin')||'';
-function unlock(){const v=prompt('Admin PIN (owner only)');if(v){sessionStorage.setItem('munshiPin',v);$('lockBtn').textContent='Edits unlocked';$('ans').textContent='Edits unlocked for this browser session.'}}
-async function j(u,o={}){o.headers={...(o.headers||{}),'x-munshi-pin':pin()};const r=await fetch(u,o);const d=await r.json().catch(()=>({}));
- if(r.status===401||r.status===403){$('ans').textContent='Locked: '+(d.error||'admin PIN required')+'. Tap Unlock edits (top right).'}
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let toastTimer;
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),4200)}
+const ICONS={
+ github:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>',
+ box:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>',
+ globe:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>',
+ mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>',
+ trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>'};
+function refreshLock(){$('lockBtn').textContent=pin()?'Edits unlocked — tap to lock':'Unlock edits'}
+$('lockBtn').addEventListener('click',()=>{
+ if(pin()){sessionStorage.removeItem('munshiPin');refreshLock();toast('Edits locked again.');return}
+ $('pinDialog').showModal();setTimeout(()=>$('pinInput').focus(),50)});
+$('pinCancel').addEventListener('click',()=>$('pinDialog').close());
+$('pinForm').addEventListener('submit',async()=>{
+ const v=$('pinInput').value.trim();if(!v)return;
+ try{const r=await fetch('/api/pin-check',{method:'POST',headers:{'x-munshi-pin':v}});
+  if(r.ok){sessionStorage.setItem('munshiPin',v);$('pinInput').value='';refreshLock();
+   toast('PIN verified by the Sprite. Edits unlocked for this browser session.')}
+  else{sessionStorage.removeItem('munshiPin');refreshLock();
+   toast('Wrong PIN — edits stay locked. Check the PIN and try again.')}
+ }catch(e){toast('Could not reach the Sprite to verify the PIN.')}});
+$('sweaterBtn').addEventListener('click',e=>{
+ const on=document.body.classList.toggle('sweater');
+ e.currentTarget.setAttribute('aria-pressed',String(on));
+ toast(on?'Ugly Sweater mode on. Judges, look away.':'Sweater off. Back to the ledger.')});
+async function j(u,o={}){o.headers={...(o.headers||{}),'x-munshi-pin':pin()};
+ const r=await fetch(u,o);const d=await r.json().catch(()=>({}));
+ if(r.status===401||r.status===403)toast('Locked: '+(d.error||'admin PIN required')+'. Tap Unlock edits, top right.');
+ else if(!r.ok&&d.error)toast(d.error);
  return d}
-function when(iso){const d=new Date(iso),ms=d-Date.now(),abs=Math.abs(ms),h=Math.floor(abs/36e5),dd=Math.floor(h/24);
- const rel=(dd>=1?dd+'d '+(h%24)+'h':h+'h '+Math.floor(abs%36e5/6e4)+'m');
- return d.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})+' IST · '+(ms>=0?'in '+rel:rel+' overdue')}
-async function load(){const ds=await j('/api/deadlines');
+function relParts(iso){const ms=new Date(iso)-Date.now(),abs=Math.abs(ms);
+ const d=Math.floor(abs/864e5),h=Math.floor(abs%864e5/36e5),m=Math.floor(abs%36e5/6e4);
+ return{ms,text:d>=1?d+'d '+h+'h':h>=1?h+'h '+m+'m':m+'m'}}
+function when(iso){const r=relParts(iso);
+ const abs=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(new Date(iso));
+ return abs+' IST · '+(r.ms>=0?'in '+r.text:r.text+' overdue')}
+function urgency(iso){const ms=new Date(iso)-Date.now();
+ if(ms<0)return['soon','OVERDUE'];if(ms<864e5)return['soon','UNDER 24H'];
+ if(ms<3*864e5)return['week','UNDER 3 DAYS'];return['later','SCHEDULED']}
+function bar(pct,label){return `<div class="bar" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`}
+async function load(){
+ const ds=await j('/api/deadlines');
+ if(!Array.isArray(ds))throw new Error('ledger unavailable');
  const nx=(await j('/api/next')).next;
- $('nextStrip').innerHTML=nx?`Next action: <span class="act">${esc(nx.action)}</span> for <b>${esc(nx.title)}</b> · due ${when(nx.due)} · ${nx.readiness}% ready · ${nx.missingCount} missing${nx.overdue?' · <span class="act">OVERDUE</span>':''}`:'All ready. Nothing missing. Munshi is proud of you.';
- $('status').innerHTML='Sprite <b>awake</b> · '+new Date().toLocaleTimeString('en-IN');
- $('list').innerHTML=ds.map(d=>`<div class="due ${d.id===cur?'active':''}" tabindex="0" role="button" aria-label="Audit ${esc(d.title)}" onclick="audit(${d.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();audit(${d.id})}"><b>${esc(d.title)}</b>
-  <div class="when">${when(d.due)}</div><div class="bar"><i style="width:${d.readiness}%"></i></div>
-  <div class="meta"><span class="ready">${d.readiness}% ready</span> · <span class="miss">${d.missing} missing</span></div></div>`).join('');
+ $('nextStrip').innerHTML=nx
+  ?`<div><div class="k">Next action</div><div class="act">${esc(nx.action)}</div>
+    <div class="sub">for <b>${esc(nx.title)}</b> · ${nx.readiness}% ready · ${nx.missingCount} missing${nx.overdue?' · <span class="overdue">OVERDUE</span>':''}</div></div>
+    <div class="count"><b>${relParts(nx.due).text}</b><span>${nx.overdue?'overdue · due ':'left · due '}${when(nx.due).split(' · ')[0]}</span></div>`
+  :'<div><div class="k">Next action</div><div class="act">All ready. Nothing missing.</div><div class="sub">Munshi is proud of you.</div></div>';
+ $('status').innerHTML='<span class="dot" aria-hidden="true"></span><span>Sprite <b>awake</b> · '+
+  new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit'}).format(new Date())+' IST</span>';
+ const list=$('list');list.setAttribute('aria-busy','false');
+ list.innerHTML=ds.length?ds.map(d=>{const[u,ul]=urgency(d.due);return `
+  <button type="button" class="due ${d.id===cur?'active':''}" data-id="${d.id}" ${d.id===cur?'aria-current="true"':''} aria-label="Audit ${esc(d.title)}, ${d.readiness}% ready, ${d.missing} missing">
+   <span class="t"><span>${esc(d.title)}</span><span class="urg ${u}">${ul}</span></span>
+   <span class="when" style="display:block">${when(d.due)}</span>${bar(d.readiness,d.title+' readiness')}
+   <span class="meta"><span class="ready">${d.readiness}% ready</span> · <span class="miss">${d.missing} missing</span></span>
+  </button>`}).join('')
+  :'<div class="empty">Ledger is empty.<br>Add your first deadline below.</div>';
+ list.querySelectorAll('.due').forEach(el=>el.addEventListener('click',()=>audit(+el.dataset.id)));
  if(cur==null&&ds[0])cur=ds[0].id;
- if(cur!=null)audit(cur,true);
+ if(cur!=null)await audit(cur);
  const p=await j('/api/proof');
+ $('proof').setAttribute('aria-busy','false');
  $('proof').innerHTML=
   `<div class="kv"><span>Provider keys on this box</span><b class="none">${esc(Array.isArray(p.keysOnBox)?p.keysOnBox.join(', '):p.keysOnBox)}</b></div>
    <div class="kv"><span>Database</span><b>${esc(p.database)}</b></div>
    <div class="kv"><span>Checkpoints</span><b>${esc(p.checkpoints)}</b></div>
    <div class="kv"><span>Gateway connectors</span><b>${esc((p.gatewayProviders||[]).join(', ')||'none')}</b></div>
    <div class="kv"><span>Public writes</span><b>locked (admin PIN)</b></div>`;
+ const cp=$('connPill');cp.hidden=false;
+ cp.textContent=(p.gatewayProviders||[]).length+' connectors live · keys on box: '+p.keysOnBox;
  const c=await j('/api/connectors');
- $('conn').innerHTML=Object.entries(c.providers).map(([k,v])=>
-  `<span class="chip ${v.configured?'on':'off'}">${esc(k)} · ${v.configured?'connector configured':'unavailable'}</span>`).join('');}
-function evBox(title,e,inner){const live=e&&e.state==='live';
- return `<div class="evbox"><h4>${title} — <span class="${live?'live':'unav'}">${live?'LIVE':esc((e&&e.state)||'unavailable').toUpperCase()}</span></h4>
- ${e&&e.via?`<div style="color:var(--muted)">${esc(e.via)}</div>`:''}${inner}
+ $('conn').innerHTML=Object.entries(c.providers||{}).map(([k,v])=>
+  `<span class="chip ${v.configured?'on':'off'}"><span class="cdot" aria-hidden="true"></span>${esc(k)} · ${v.configured?'configured':'unavailable'}</span>`).join('');}
+function evBox(icon,title,e,inner){const live=e&&e.state==='live';
+ return `<div class="evbox"><h4>${ICONS[icon]}<span>${title} — <span class="${live?'live':'unav'}">${live?'LIVE':esc((e&&e.state)||'unavailable').toUpperCase()}</span></span></h4>
+ ${e&&e.via?`<div class="via">${esc(e.via)}</div>`:''}${inner}
  ${e&&e.reason?`<div>${esc(e.reason)}</div>`:''}</div>`}
-async function audit(id,keep){cur=id;const a=await j('/api/audit?id='+id);
- const conn=(await j('/api/connectors')).providers||{};const dg=conn.deepgram&&conn.deepgram.configured;
+async function audit(id){cur=id;
+ document.querySelectorAll('.due').forEach(el=>{
+  const on=+el.dataset.id===id;el.classList.toggle('active',on);
+  if(on)el.setAttribute('aria-current','true');else el.removeAttribute('aria-current')});
+ const box=$('audit');box.setAttribute('aria-busy','true');
+ const a=await j('/api/audit?id='+id);
+ box.setAttribute('aria-busy','false');
+ if(!a.deadline){box.innerHTML='<div class="empty">That deadline is gone. Pick another from the ledger.</div>';return}
+ const conn=(await j('/api/connectors')).providers||{};const dg=conn.deepgram&&conn.deepgram.configured;const orr=conn.openrouter&&conn.openrouter.configured;
  $('auditTitle').textContent=a.deadline.title+' — '+a.readiness+'% ready';
- document.querySelectorAll('.due').forEach(el=>el.classList.remove('active'));
- const gh=a.github||{},box=a.box||{},live=a.live||{};
- $('audit').innerHTML=
-  `<div class="when" style="color:var(--muted)">Due ${when(a.deadline.due)}${a.deadline.repo?` · <a href="${esc(a.deadline.repo)}" target="_blank" rel="noopener">repo</a>`:''}${a.deadline.live?` · <a href="${esc(a.deadline.live)}" target="_blank" rel="noopener">live site</a>`:''}</div>
-   <div class="bar"><i style="width:${a.readiness}%"></i></div>`+
-  a.deadline.items.map(i=>`<div class="item"><input type="checkbox" ${i.status==='done'?'checked':''} onchange="toggle(${i.id},this.checked)" aria-label="${esc(i.label)}">
-   <div class="lbl">${esc(i.label)}${i.evidenceVerified===true?' <span class="verified">evidence checked live</span>':i.evidenceVerified===false?' <span class="stamp">evidence not live</span>':''}${i.citation?`<div class="rule">Rule: ${esc(i.citation)}</div>`:''}</div>
-   ${i.status==='done'?'<span class="done">DONE</span>':'<span class="stamp">MISSING</span>'}<button class="del" title="Delete item (PIN)" aria-label="Delete ${esc(i.label)}" onclick="delItem(${i.id})">×</button></div>`).join('')+
-  `<div class="row" style="margin-top:10px"><input id="newItem" placeholder="Add checklist item…" style="flex:1" onkeydown="if(event.key==='Enter')addItem()">
-   <button class="ghost" onclick="addItem()">Add item</button>
-   <button class="ghost" onclick="copySummary()">Copy summary</button>
-   <button class="del" onclick="delDeadline()">Delete deadline</button></div>`+
-  `<h3>Evidence, checked live</h3><div class="ev">`+
-  evBox('GitHub',gh,gh.repo?`<div><b>${esc(gh.repo)}</b> · ${gh.public?'public':'private'}</div>${gh.description?`<div>${esc(gh.description)}</div>`:''}${gh.pushedAt?`<div>Last push: ${when(gh.pushedAt)}</div>`:''}${gh.homepage?`<div>Homepage: ${esc(gh.homepage)}</div>`:''}`:'')+
-  evBox('Box (partner)',box,box.items?`<div>${box.total} item(s) in root folder:</div><ul>${box.items.slice(0,6).map(x=>`<li>${esc(x.name)} <span style="color:var(--muted)">(${esc(x.type)})</span></li>`).join('')||'<li>empty — add rules docs here</li>'}</ul>${box.citation?`<div style="margin-top:6px"><b>Read back:</b> ${esc(box.citation.name)} — “${esc(box.citation.excerpt)}…”</div>`:''}`:'')+
-  evBox('Live site',live,live.url?`<div>${esc(live.url)}${live.status?' · HTTP '+live.status:''}</div>`:'')+
-  evBox('Voice (Deepgram)', dg?{state:'live',via:'Sprites connector gateway (no key on box)'}:{state:'unavailable',via:'Deepgram connector not configured on this Sprite yet'},dg?'<div>Ask answers are spoken by Deepgram Aura via the gateway.</div>':'<div>Browser voice fallback only. Nothing simulated.</div>')+
-  `</div>`;}
-async function toggle(id,done){await j('/api/items/'+id,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({status:done?'done':'missing'})});load()}
-async function addItem(){const v=$('newItem').value.trim();if(!v||cur==null)return;
- const r=await j('/api/items',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({deadline_id:cur,label:v})});
- if(r.id)load()}
-async function delItem(id){if(!confirm('Delete this checklist item?'))return;
- await j('/api/items/'+id,{method:'DELETE'});load()}
-async function delDeadline(){if(cur==null||!confirm('Delete this whole deadline and its checklist?'))return;
- await j('/api/deadlines/'+cur,{method:'DELETE'});cur=null;load()}
+ const gh=a.github||{},bx=a.box||{},live=a.live||{};
+ const safe=u=>/^https:\/\//.test(u||'')?u:null;
+ box.innerHTML=
+  `<div class="when">Due ${when(a.deadline.due)}${safe(a.deadline.repo)?` · <a href="${esc(a.deadline.repo)}" target="_blank" rel="noopener">repo</a>`:''}${safe(a.deadline.live)?` · <a href="${esc(a.deadline.live)}" target="_blank" rel="noopener">live site</a>`:''}</div>
+   ${bar(a.readiness,a.deadline.title+' readiness')}
+   <div class="meta" style="margin-bottom:8px"><span class="ready">${a.readiness}% ready</span> · <span class="miss">${a.missing.length} missing</span></div>`+
+  (a.deadline.items.length?a.deadline.items.map(i=>`
+   <div class="item">
+    <label><input type="checkbox" data-item="${i.id}" ${i.status==='done'?'checked':''}>
+     <span>${esc(i.label)}${i.evidenceVerified===true?' <span class="verified">· evidence checked live</span>':i.evidenceVerified===false?' <span class="stamp">evidence not live</span>':''}
+     ${i.citation?`<span class="rule">Rule: ${esc(i.citation)}</span>`:''}</span></label>
+    ${i.status==='done'?'<span class="done">DONE</span>':'<span class="stamp">MISSING</span>'}
+    <button type="button" class="del" data-del="${i.id}" aria-label="Delete checklist item: ${esc(i.label)}">${ICONS.trash}</button>
+   </div>`).join('')
+   :'<div class="empty">No checklist items yet. Add the first one below.</div>')+
+  `<form id="itemForm" style="margin-top:14px">
+    <label for="newItem">Add checklist item</label>
+    <div class="row"><input id="newItem" name="item" autocomplete="off" placeholder="e.g. Demo video under 3 min…">
+    <button class="ghost" type="submit">Add item</button></div>
+   </form>
+   <div class="row" style="margin-top:12px">
+    <button class="ghost" type="button" id="copyBtn">Copy summary</button>
+    <button class="del" type="button" id="delDeadlineBtn" style="width:auto;padding:8px 12px;font-size:14px">Delete deadline</button>
+   </div>
+   <h3>Evidence, checked live</h3><div class="ev">`+
+  evBox('github','GitHub',gh,gh.repo?`<div><b>${esc(gh.repo)}</b> · ${gh.public?'public':'private'}</div>${gh.description?`<div>${esc(gh.description)}</div>`:''}${gh.pushedAt?`<div>Last push: ${new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(new Date(gh.pushedAt))} IST</div>`:''}${gh.homepage?`<div>Homepage: ${esc(gh.homepage)}</div>`:''}`:'')+
+  evBox('box','Box (partner)',bx,bx.items?`<div>${bx.total} item(s) in root folder:</div><ul>${bx.items.slice(0,6).map(x=>`<li>${esc(x.name)} <span style="color:var(--muted)">(${esc(x.type)})</span></li>`).join('')||'<li>empty — add rules docs here</li>'}</ul>${bx.citation?`<div style="margin-top:6px"><b>Read back:</b> ${esc(bx.citation.name)} — “${esc(bx.citation.excerpt)}…”</div>`:bx.citationNote?`<div style="margin-top:6px">${esc(bx.citationNote)}</div>`:''}`:'')+
+  evBox('globe','Live site',live,live.url?`<div>${esc(live.url)}${live.status?' · HTTP '+live.status:''}</div>`:'')+
+  evBox('mic','Voice (Deepgram partner)',dg?{state:'configured',via:'Sprites connector gateway (no key on box)'}:{state:'unavailable',via:'Deepgram connector not configured on this Sprite yet'},
+   dg?'<div>English answers are spoken by Deepgram Aura via the gateway. Hindi answers use the labelled browser Hindi voice.</div>':'<div>Browser voice fallback only. Nothing simulated.</div>')+
+  evBox('globe','Brain (OpenRouter)',orr?{state:'configured',via:'Sprites connector gateway (no key on box)'}:{state:'unavailable',via:'OpenRouter connector not configured on this Sprite yet'},
+   orr?'<div>Ask answers are phrased by a free model grounded in the ledger; a grounding check falls back to the rule answer.</div>':'<div>Rule-based ledger answers only. Nothing simulated.</div>')+
+  '</div>';
+ box.querySelectorAll('[data-item]').forEach(cb=>cb.addEventListener('change',async()=>{
+  cb.disabled=true;
+  await j('/api/items/'+cb.dataset.item,{method:'PATCH',headers:{'content-type':'application/json'},
+   body:JSON.stringify({status:cb.checked?'done':'missing'})});
+  load()}));
+ box.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',async()=>{
+  if(!confirm('Delete this checklist item?'))return;
+  await j('/api/items/'+b.dataset.del,{method:'DELETE'});load()}));
+ $('itemForm').addEventListener('submit',async e=>{e.preventDefault();
+  const v=$('newItem').value.trim();if(!v||cur==null)return;
+  const r=await j('/api/items',{method:'POST',headers:{'content-type':'application/json'},
+   body:JSON.stringify({deadline_id:cur,label:v})});
+  if(r.id){toast('Checklist item added.');load()}});
+ $('copyBtn').addEventListener('click',copySummary);
+ $('delDeadlineBtn').addEventListener('click',async()=>{
+  if(cur==null||!confirm('Delete this whole deadline and its checklist?'))return;
+  await j('/api/deadlines/'+cur,{method:'DELETE'});cur=null;load()});}
 async function copySummary(){const a=await j('/api/audit?id='+cur);
+ if(!a.deadline)return;
  const txt=`${a.deadline.title} — ${a.readiness}% ready, due ${when(a.deadline.due)}\n`+
   a.deadline.items.map(i=>`${i.status==='done'?'[x]':'[ ]'} ${i.label}`).join('\n')+
   `\nGitHub: ${a.github.state} · Box: ${a.box.state} · Live: ${a.live.state}\nvia Munshi on a Fly Sprite`;
- try{await navigator.clipboard.writeText(txt);$('ans').textContent='Summary copied. Paste it anywhere.'}
- catch(e){$('ans').textContent=txt}}
-async function tour(){const steps=[
+ try{await navigator.clipboard.writeText(txt);toast('Summary copied. Paste it anywhere.')}
+ catch(e){$('ans').textContent=txt;toast('Clipboard blocked — summary shown in Ask Munshi.')}}
+$('tourBtn').addEventListener('click',async()=>{
+ if(touring){touring=false;return}
+ touring=true;$('tourBtn').textContent='Stop tour';
+ const steps=[
   ['nextStrip','1. Next action — the single most urgent missing item, always on top.'],
-  ['list','2. The ledger — real deadlines in SQLite on the Sprite disk.'],
-  ['audit','3. Audit — DONE/MISSING stamps, evidence checked live via GitHub + Box connectors.'],
+  ['ledgerCard','2. The ledger — real deadlines in SQLite on the Sprite disk.'],
+  ['auditCard','3. Audit — DONE/MISSING stamps, evidence checked live via connectors.'],
   ['q','4. Ask Munshi — “kya bacha hai?” in Hindi or English, nearest first.'],
-  ['proof','5. Snow-globe proof — provider keys on this box: NONE. Gateway holds them.']];
- for(const[id,msg]of steps){document.querySelectorAll('.tour-hl').forEach(e=>e.classList.remove('tour-hl'));
-  const el=$(id);if(el){el.classList.add('tour-hl');el.scrollIntoView({behavior:'smooth',block:'center'})}
-  $('ans').textContent=msg;await new Promise(r=>setTimeout(r,2600))}
+  ['proof','5. Snow-globe proof — provider keys on this box: NONE. The gateway holds them.']];
+ for(const[id,msg]of steps){if(!touring)break;
+  document.querySelectorAll('.tour-hl').forEach(e=>e.classList.remove('tour-hl'));
+  const el=$(id);if(el){el.classList.add('tour-hl');
+   el.scrollIntoView({behavior:reduced?'auto':'smooth',block:'center'})}
+  toast(msg);await new Promise(r=>setTimeout(r,2600))}
  document.querySelectorAll('.tour-hl').forEach(e=>e.classList.remove('tour-hl'));
- $('ans').textContent='Tour done. Try Ugly Sweater mode (top right).'}
-async function add(){if(!$('t').value||!$('due').value){alert('Title and due date needed');return}
- await j('/api/deadlines',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({title:$('t').value,due:new Date($('due').value).toISOString(),repo:$('repo').value})});
- $('t').value=$('repo').value='';load()}
-async function ask(){const q=$('q').value;const r=await j('/api/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({q})});
- $('ans').textContent=r.answer;
- // Deepgram via Sprites connector when configured; honest browser-voice fallback.
- try{const s=await fetch('/api/speak',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:r.answer})});
-  if(s.ok){const a=new Audio(URL.createObjectURL(await s.blob()));a.play();return}}catch(e){}
- try{const u=new SpeechSynthesisUtterance(r.answer);u.lang=/[\u0900-\u097F]|kya|bacha|hai/i.test(q)?'hi-IN':'en-IN';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
-function voice(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!R){$('ans').textContent='Voice input is not supported in this browser — type instead. Deepgram will come via its connector, not a fake.';return}
- const r=new R();r.lang='hi-IN';r.onresult=e=>{$('q').value=e.results[0][0].transcript;ask()};r.start()}
-async function snap(){const r=await j('/api/snapshot',{method:'POST'});if(r.id)$('ans').textContent='Snapshot #'+r.id+' saved. Now scramble the checklist, then undo.'}
-async function scramble(){const r=await j('/api/scramble',{method:'POST'});if(r.ok){load();$('ans').textContent='Scrambled (auto-snapshot #'+r.snapshotId+' taken first). Hit Undo / restore.'}}
-async function restore(){const r=await j('/api/restore',{method:'POST'});load();$('ans').textContent=r.ok?'Restored from snapshot #'+r.restoredSnapshot+'. Munshi remembers.':'No snapshot yet — take one first.'}
-load().catch(e=>{$('status').textContent='Sprite waking… retry in a few seconds'});
+ touring=false;$('tourBtn').textContent='Demo tour';
+ toast('Tour done. Try Ugly Sweater mode, top right.')});
+$('addForm').addEventListener('submit',async e=>{e.preventDefault();
+ $('addErr').textContent='';
+ if(!$('t').value.trim()||!$('due').value){$('addErr').textContent='Add a title and a due date first.';return}
+ const r=await j('/api/deadlines',{method:'POST',headers:{'content-type':'application/json'},
+  body:JSON.stringify({title:$('t').value.trim(),due:new Date($('due').value).toISOString(),repo:$('repo').value.trim()})});
+ if(r.id){$('t').value=$('repo').value='';cur=r.id;toast('Deadline added to the ledger.');load()}
+ else if(r.error)$('addErr').textContent=r.error});
+document.querySelectorAll('[data-q]').forEach(b=>b.addEventListener('click',()=>{
+ $('q').value=b.dataset.q;$('askForm').requestSubmit()}));
+function stopVoice(){if(audio){audio.pause();audio=null}
+ try{speechSynthesis.cancel()}catch(e){}
+ $('stopBtn').hidden=true}
+$('stopBtn').addEventListener('click',stopVoice);
+$('askForm').addEventListener('submit',async e=>{e.preventDefault();
+ const q=$('q').value.trim();if(!q)return;
+ const btn=$('askBtn');btn.disabled=true;btn.textContent='Asking…';
+ $('ans').textContent='Munshi is reading the ledger…';stopVoice();
+ try{
+  const r=await j('/api/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({q})});
+  $('ans').textContent=r.answer||'No answer came back. Try again.';
+  if(r.brain)$('ansSource').textContent='Brain: '+r.brain+(r.voice?' · Voice: '+r.voice:'');
+  let spoke=false;
+  const hindiAns=/[\u0900-\u097F]/.test(r.answer||'');
+  if(!hindiAns)try{const s=await fetch('/api/speak',{method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({text:r.answer})});
+   if(s.ok){audio=new Audio(URL.createObjectURL(await s.blob()));
+    audio.onended=()=>{$('stopBtn').hidden=true};
+    $('stopBtn').hidden=false;await audio.play();spoke=true;
+    $('ansSource').textContent='Brain: '+(r.brain||'rule-based')+' · Voice: Deepgram Aura via Sprites connector'}}catch(err){}
+  if(!spoke){try{const u=new SpeechSynthesisUtterance(r.answer);
+    u.lang=hindiAns||/kya|bacha|hai|sab batao/i.test(q)?'hi-IN':'en-IN';
+    u.onend=()=>{$('stopBtn').hidden=true};
+    $('stopBtn').hidden=false;speechSynthesis.speak(u);
+    $('ansSource').textContent='Brain: '+(r.brain||'rule-based')+' · Voice: browser '+(u.lang==='hi-IN'?'Hindi':'English')+' voice (labelled fallback)'}catch(err){}}
+ }finally{btn.disabled=false;btn.textContent='Ask Munshi'}});
+$('micBtn').addEventListener('click',()=>{
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!R){toast('Voice input is not supported in this browser — type instead.');$('q').focus();return}
+ const r=new R();r.lang='hi-IN';
+ $('micBtn').textContent='Listening…';$('micBtn').disabled=true;
+ r.onresult=e=>{$('q').value=e.results[0][0].transcript;$('askForm').requestSubmit()};
+ r.onend=()=>{$('micBtn').textContent='Speak question';$('micBtn').disabled=false};
+ r.onerror=()=>{toast('Could not hear that. Type the question instead.')};
+ r.start()});
+$('snapBtn').addEventListener('click',async()=>{
+ const r=await j('/api/snapshot',{method:'POST'});
+ if(r.id)toast('Snapshot #'+r.id+' saved. Now scramble, then undo.')});
+$('scrambleBtn').addEventListener('click',async()=>{
+ const r=await j('/api/scramble',{method:'POST'});
+ if(r.ok){await load();toast('Scrambled — auto-snapshot #'+r.snapshotId+' taken first. Hit Undo / restore.')}});
+$('restoreBtn').addEventListener('click',async()=>{
+ const r=await j('/api/restore',{method:'POST'});await load();
+ toast(r.ok?'Restored from snapshot #'+r.restoredSnapshot+'. Munshi remembers.':'No snapshot yet — take one first.')});
+refreshLock();
+load().catch(()=>{
+ $('status').innerHTML='<span class="dot" style="background:#ffb4ab" aria-hidden="true"></span><span>Sprite waking…</span>';
+ $('list').innerHTML='<div class="empty">Could not reach the ledger.<br><button type="button" onclick="location.reload()" style="margin-top:12px">Retry</button></div>';
+ $('audit').innerHTML='<div class="empty">Audit unavailable until the Sprite wakes.</div>'});
 </script></body></html>

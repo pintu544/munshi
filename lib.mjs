@@ -27,7 +27,9 @@ export function answerQuestion(q,deadlines,now=new Date()){
   const open=sorted.filter(d=>missing(d.items||[]).length);
   if(hindi)return open.length?`कुल ${open.length} काम बाकी: `+open.map(d=>`${d.title} ${readiness(d.items||[])}% (${missing(d.items||[]).length} बचा)`).join('; ')+'।':'सब तैयार है। कुछ नहीं बचा।';
   return open.length?`${open.length} open: `+open.map(d=>`${d.title} ${readiness(d.items||[])}% (${missing(d.items||[]).length} missing)`).join('; ')+'.':'All ready. Nothing missing.'}
- const d=named||sorted[0],m=missing(d.items||[]),r=readiness(d.items||[]);
+ // Default ask = earliest UNFINISHED deadline, same as nextAction — never a
+ // completed earlier row while later work is still missing.
+ const d=named||sorted.find(x=>missing(x.items||[]).length)||sorted[0],m=missing(d.items||[]),r=readiness(d.items||[]);
  const late=new Date(d.due)<now;
  if(hindi)return `${late?'देरी हो गई! ':''}${named?'':'सबसे पहले '}${d.title} — ${fmtDue(d.due)} (${relDue(d.due,now)}), ${r}% तैयार। बचा है: ${m.length?m.map(x=>x.label).join(', '):'कुछ नहीं'}।`;
  return `${late?'Overdue! ':''}${named?'':'First up: '}${d.title}, due ${fmtDue(d.due)} (${relDue(d.due,now)}), ${r}% ready. Missing: ${m.length?m.map(x=>x.label).join(', '):'nothing'}.`}
@@ -49,3 +51,30 @@ export function pinOk(pin,hash){
  if(!pin||!hash)return false;
  const a=Buffer.from(pinHash(pin)),b=Buffer.from(String(hash).toLowerCase());
  return a.length===b.length&&timingSafeEqual(a,b)}
+
+// Box citation pick: only a rules-like doc whose filename actually matches the
+// deadline title may be cited. Zero match -> null (no wrong-document citation).
+export function pickBoxDoc(title,entries){
+ const kw=String(title||'').toLowerCase().split(/[^a-z0-9]+/)
+  .filter(w=>w.length>2&&!['submission','hackathon','munshi','fly','the'].includes(w));
+ const docs=(entries||[]).filter(e=>e.type==='file'&&/\.(txt|md)$/i.test(e.name||'')
+  &&/(rules|brief|requirements)/i.test(e.name||''));
+ const scored=docs.map(e=>({e,n:kw.filter(w=>e.name.toLowerCase().includes(w)).length}))
+  .filter(x=>x.n>0).sort((a,b)=>b.n-a.n);
+ return scored[0]?.e||null}
+// Grounding guard for the OpenRouter brain: a non-"sab" answer must name the
+// earliest unfinished deadline; otherwise the rule answer wins.
+export function brainAnswerOk(q,deadlines,txt){
+ if(!txt||txt.length>600)return false;
+ if(/\b(sab|all|total|saare|sare)\b/i.test(q||''))return true;
+ const sorted=[...deadlines].sort((a,b)=>new Date(a.due)-new Date(b.due));
+ const words=String(q||'').toLowerCase().split(/[^a-z0-9]+/)
+  .filter(w=>w.length>3&&!['munshi','submission','hackathon','kya','bacha','batao'].includes(w));
+ const target=sorted.find(d=>words.some(w=>d.title.toLowerCase().includes(w)))
+  ||sorted.find(d=>missing(d.items||[]).length)||sorted[0];
+ if(!target)return false;
+ const key=target.title.toLowerCase().split(/[^a-z0-9]+/).find(w=>w.length>3);
+ return !!key&&txt.toLowerCase().includes(key)}
+// Voice routing: Deepgram Aura model here is English; Devanagari answers use
+// the labelled browser Hindi voice instead of garbled English-model audio.
+export function voiceFor(text){return /[\u0900-\u097F]/.test(text||'')?'browser-hi':'deepgram'}

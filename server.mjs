@@ -1,5 +1,5 @@
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import {DatabaseSync} from 'node:sqlite';
-import {readiness,missing,answerQuestion,nextAction,keyEnvNames,parseRepo,validPublicUrl,pinOk} from './lib.mjs';
+import {readiness,missing,answerQuestion,nextAction,keyEnvNames,parseRepo,validPublicUrl,pinOk,pickBoxDoc,brainAnswerOk,voiceFor} from './lib.mjs';
 const PORT=process.env.PORT||8080, DB=process.env.MUNSHI_DB||path.join(process.cwd(),'munshi.db');
 const BOOT=new Date().toISOString();
 const db=new DatabaseSync(DB);
@@ -10,7 +10,7 @@ if(!db.prepare('SELECT COUNT(*) c FROM deadlines').get().c){
  const seed=[
   ['SignBridge submission','2027-01-01T10:29:00+05:30','https://github.com/pintu544/signbridge-desk','https://signbridge-desk.vercel.app',[['Own-voice demo video','missing','Demo must be recorded by Pintu'],['Screenshots','missing',''],['Submit on Pintu go','missing','Final submission needs explicit go']]],
   ['Quackathon Incident Copilot','2027-01-01T20:00:00+05:30','https://github.com/pintu544/incident-copilot','https://incident-copilot-kohl.vercel.app',[['Public repo','done',''],['Live demo','done',''],['Demo video under 3 min','missing',''],['Write-up','missing',''],['Submit on Pintu go','missing','']]],
-  ['Fly Hack-mas Munshi','2027-01-02T13:29:00+05:30','https://github.com/pintu544/munshi','https://munshi-cattr.sprites.app',[['Runs on Sprite','done','Sprite munshi, org pintu-kumar-661'],['At least 1 connector live','done','GitHub + Box via gateway, no key on box'],['Social post tagging @flydotio','missing',''],['Code + demo + description','missing','']]],
+  ['Fly Hack-mas Munshi','2027-01-02T13:29:00+05:30','https://github.com/pintu544/munshi','https://munshiagent.xyz',[['Runs on Sprite','done','Sprite munshi, org pintu-kumar-661'],['At least 1 connector live','done','GitHub + Box + Deepgram + OpenRouter via gateway, no key on box'],['Social post tagging @flydotio','missing',''],['Code + demo + description','missing','']]],
   ['MedDroid submission','2027-01-04T05:29:00+05:30','','',[['Own-voice video','missing',''],['Final go','missing','']]],
   ['ClaimCheck Cognizant','2027-01-11T21:30:00+05:30','','https://getclaimcheck.tech',[['Own-voice video under 2 min','missing',''],['File on approval','missing','']]]];
  for(const [t,due,repo,live,items] of seed){const id=db.prepare('INSERT INTO deadlines(title,due,repo,live,note) VALUES(?,?,?,?,?)').run(t,due,repo,live,'Seeded from Pintu records 30 Dec 2026 — edit freely').lastInsertRowid;
@@ -44,18 +44,16 @@ async function boxEvidence(title=''){const g=await gw('box','/2.0/folders/0/item
  const entries=(g.body&&g.body.entries)||[];
  const out={state:'live',via:'Sprites connector gateway (no key on box)',account:'Box root folder',
   items:entries.map(e=>({name:e.name,type:e.type,modifiedAt:e.modified_at||null})),total:(g.body&&g.body.total_count)??entries.length};
- // Read the first small text rules doc back through the connector as a citation.
- const docs=entries.filter(e=>e.type==='file'&&/\.(txt|md)$/i.test(e.name||''));
- const kw=String(title).toLowerCase().split(/[^a-z0-9]+/)
-  .filter(w=>w.length>3&&!['submission','hackathon','munshi','fly'].includes(w));
- const doc=docs.map(e=>({e,n:kw.filter(w=>e.name.toLowerCase().includes(w)).length}))
-  .sort((a,b)=>b.n-a.n)[0]?.e||docs[0];
- if(doc&&/(rules|brief|requirements)/i.test(doc.name)){const c=await gw('box',`/2.0/files/${doc.id}/content`);
+ // Read the matching rules doc back through the connector as a citation.
+ // No filename match -> no citation (never cite an unrelated document).
+ const doc=pickBoxDoc(title,entries);
+ if(doc){const c=await gw('box',`/2.0/files/${doc.id}/content`);
   if(c.ok&&typeof c.body==='string')out.citation={name:doc.name,excerpt:c.body.replace(/\s+/g,' ').trim().slice(0,240)}}
+ else if(title)out.citationNote='No matching rules document in the Box root for this deadline.';
  return out}
 function all(){return db.prepare('SELECT * FROM deadlines ORDER BY due').all().map(d=>({...d,items:db.prepare('SELECT * FROM items WHERE deadline_id=?').all(d.id)}))}
 const SEC={'x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'no-referrer',
- 'content-security-policy':"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'self'"};
+ 'content-security-policy':"default-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; base-uri 'none'; form-action 'self'"};
 function json(res,code,obj){res.writeHead(code,{'content-type':'application/json',...SEC});res.end(JSON.stringify(obj))}
 // Evidence cache (45s): demo refreshes must not burn connector quota; stamps stay fresh.
 const evCache=new Map();
@@ -125,7 +123,8 @@ http.createServer(async(req,res)=>{const u=new URL(req.url,'http://x');
      i.label==='Public repo'?(gh.state==='live'&&gh.public===true):
      i.label==='Live demo'?live.state==='live':null}
    return json(res,200,{deadline:d,readiness:readiness(d.items),missing:missing(d.items),github:gh,box,live})}
-  if(u.pathname==='/api/box')return json(res,200,await boxEvidence());
+  if(u.pathname==='/api/box'){if(!rateOk(req,'box',30))return json(res,429,{error:'rate limit — wait a minute'});
+   return json(res,200,await boxEvidence())}
   if(u.pathname==='/api/connectors'){const out={};for(const p of PROVIDERS)out[p]={configured:!!gateway(p),state:gateway(p)?'configured':'unavailable'};
    return json(res,200,{providers:out,note:'Gateway base URLs come from sprite-env connectors find <provider> inside the Sprite. App sends no Authorization header.'})}
   if(u.pathname==='/api/probe'){if(!rateOk(req,'probe',30))return json(res,429,{error:'rate limit — wait a minute'});
@@ -145,18 +144,19 @@ http.createServer(async(req,res)=>{const u=new URL(req.url,'http://x');
    // + rule answer; any failure falls back to the rule answer, labelled.
    const base=gateway('openrouter');
    if(base){try{const r=await fetch(base.replace(/\/$/,'')+'/v1/chat/completions',{method:'POST',
-      headers:{'content-type':'application/json'},signal:AbortSignal.timeout(20000),
-      body:JSON.stringify({model:process.env.MUNSHI_MODEL||'openrouter/free',max_tokens:1200,messages:[
-       {role:'system',content:'You are Munshi, a submission-readiness clerk. Answer in the language of the question (Hindi/Devanagari if Hindi), max 3 short sentences, ONLY from this ledger JSON. Never invent deadlines or items. Ledger: '+JSON.stringify(ledger.map(d=>({title:d.title,due:d.due,items:d.items.map(i=>({label:i.label,status:i.status}))})))},
+      headers:{'content-type':'application/json'},signal:AbortSignal.timeout(12000),
+      body:JSON.stringify({model:process.env.MUNSHI_MODEL||'openrouter/free',max_tokens:400,messages:[
+       {role:'system',content:'You are Munshi, a submission-readiness clerk. Rephrase the verified rule answer in at most 2 short sentences, keeping every fact and the deadline name exactly. If the question is Hindi, answer in Hindi (Devanagari). Unless the question asks for all/sab, talk ONLY about the deadline in the rule answer. Verified rule answer: '+rule+' Ledger: '+JSON.stringify(ledger.map(d=>({title:d.title,due:d.due,items:d.items.map(i=>({label:i.label,status:i.status}))})))},
        {role:'user',content:q}]})});
      if(r.ok){const d=await r.json();const txt=d.choices?.[0]?.message?.content?.trim();
-      if(txt)return json(res,200,{answer:txt,brain:'OpenRouter via Sprites connector gateway (no key on box)',ruleAnswer:rule})}
+      if(txt&&brainAnswerOk(q,ledger,txt))return json(res,200,{answer:txt,brain:'OpenRouter via Sprites connector gateway (no key on box)',ruleAnswer:rule,voice:voiceFor(txt)==='deepgram'?'Deepgram via connector (English answers)':'browser Hindi voice (labelled)'})}
     }catch{/* fall through to rule answer */}}
    return json(res,200,{answer:rule,brain:'rule-based ledger answer (OpenRouter connector not configured or unavailable)',
     voice:gateway('deepgram')?'Deepgram via connector':'browser voice fallback; Deepgram only via connector when configured'})}
   if(u.pathname==='/api/speak'&&req.method==='POST'){if(!rateOk(req,'speak',30))return json(res,429,{error:'rate limit — wait a minute'});
    const b=await body(req),text=String(b.text||'').slice(0,400);
    if(!text)return json(res,400,{error:'text required'});
+   if(voiceFor(text)==='browser-hi')return json(res,422,{error:'Hindi answers use the labelled browser Hindi voice; the Deepgram Aura model here is English',state:'browser-fallback'});
    const base=gateway('deepgram');
    if(!base)return json(res,501,{error:'Deepgram connector not configured on this Sprite — browser voice fallback',state:'unavailable'});
    try{const r=await fetch(base.replace(/\/$/,'')+'/v1/speak?model=aura-2-thalia-en',{method:'POST',
@@ -165,6 +165,7 @@ http.createServer(async(req,res)=>{const u=new URL(req.url,'http://x');
     res.writeHead(200,{'content-type':r.headers.get('content-type')||'audio/mpeg',...SEC});
     return res.end(Buffer.from(await r.arrayBuffer()))}
    catch(e){return json(res,502,{error:String(e.message||e)})}}
+  if(u.pathname==='/api/pin-check'&&req.method==='POST'){if(!writeAuth(req,res))return;return json(res,200,{ok:true})}
   if(u.pathname==='/api/snapshot'&&req.method==='POST'){if(!writeAuth(req,res))return;
    return json(res,201,{id:snapshot(),label:'local DB snapshot — not a Sprite checkpoint unless taken on Sprite'})}
   if(u.pathname==='/api/scramble'&&req.method==='POST'){if(!writeAuth(req,res))return;
