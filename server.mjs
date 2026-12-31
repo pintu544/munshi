@@ -142,16 +142,17 @@ http.createServer(async(req,res)=>{const u=new URL(req.url,'http://x');
    const rule=answerQuestion(q,ledger);
    // OpenRouter brain via connector when configured: grounded ONLY in the ledger
    // + rule answer; any failure falls back to the rule answer, labelled.
-   const base=gateway('openrouter');
+   const base=gateway('openrouter');let brainFail=base?'OpenRouter brain unavailable/slow':'OpenRouter connector not configured';
    if(base){try{const r=await fetch(base.replace(/\/$/,'')+'/v1/chat/completions',{method:'POST',
       headers:{'content-type':'application/json'},signal:AbortSignal.timeout(12000),
-      body:JSON.stringify({model:process.env.MUNSHI_MODEL||'openrouter/free',max_tokens:400,messages:[
+      body:JSON.stringify({model:process.env.MUNSHI_MODEL||'openrouter/free',max_tokens:1200,messages:[
        {role:'system',content:'You are Munshi, a submission-readiness clerk. Rephrase the verified rule answer in at most 2 short sentences, keeping every fact and the deadline name exactly. If the question is Hindi, answer in Hindi (Devanagari). Unless the question asks for all/sab, talk ONLY about the deadline in the rule answer. Verified rule answer: '+rule+' Ledger: '+JSON.stringify(ledger.map(d=>({title:d.title,due:d.due,items:d.items.map(i=>({label:i.label,status:i.status}))})))},
        {role:'user',content:q}]})});
      if(r.ok){const d=await r.json();const txt=d.choices?.[0]?.message?.content?.trim();
+      if(txt&&!brainAnswerOk(q,ledger,txt))brainFail='OpenRouter answer failed grounding check';
       if(txt&&brainAnswerOk(q,ledger,txt))return json(res,200,{answer:txt,brain:'OpenRouter via Sprites connector gateway (no key on box)',ruleAnswer:rule,voice:voiceFor(txt)==='deepgram'?'Deepgram via connector (English answers)':'browser Hindi voice (labelled)'})}
     }catch{/* fall through to rule answer */}}
-   return json(res,200,{answer:rule,brain:'rule-based ledger answer (OpenRouter connector not configured or unavailable)',
+   return json(res,200,{answer:rule,brain:'rule-based ledger answer ('+brainFail+')',
     voice:gateway('deepgram')?'Deepgram via connector':'browser voice fallback; Deepgram only via connector when configured'})}
   if(u.pathname==='/api/speak'&&req.method==='POST'){if(!rateOk(req,'speak',30))return json(res,429,{error:'rate limit — wait a minute'});
    const b=await body(req),text=String(b.text||'').slice(0,400);
