@@ -247,14 +247,14 @@ const ICONS={
  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>'};
 function refreshLock(){$('lockBtn').textContent=pin()?'Edits unlocked — tap to lock':'Unlock edits'}
 $('lockBtn').addEventListener('click',()=>{
- if(pin()){sessionStorage.removeItem('munshiPin');refreshLock();toast('Edits locked again.');return}
+ if(pin()){sessionStorage.removeItem('munshiPin');refreshLock();toast('Edits locked again.');load().catch(()=>{});return}
  $('pinDialog').showModal();setTimeout(()=>$('pinInput').focus(),50)});
 $('pinCancel').addEventListener('click',()=>$('pinDialog').close());
 $('pinForm').addEventListener('submit',async()=>{
  const v=$('pinInput').value.trim();if(!v)return;
  try{const r=await fetch('/api/pin-check',{method:'POST',headers:{'x-munshi-pin':v}});
   if(r.ok){sessionStorage.setItem('munshiPin',v);$('pinInput').value='';refreshLock();
-   toast('PIN verified by the Sprite. Edits unlocked for this browser session.')}
+   toast('PIN verified by the Sprite. Edits unlocked for this browser session.');load().catch(()=>{})}
   else{sessionStorage.removeItem('munshiPin');refreshLock();
    toast('Wrong PIN — edits stay locked. Check the PIN and try again.')}
  }catch(e){toast('Could not reach the Sprite to verify the PIN.')}});
@@ -334,21 +334,22 @@ async function audit(id){cur=id;
    <div class="meta" style="margin-bottom:8px"><span class="ready">${a.readiness}% ready</span> · <span class="miss">${a.missing.length} missing</span></div>`+
   (a.deadline.items.length?a.deadline.items.map(i=>`
    <div class="item">
-    <label><input type="checkbox" data-item="${i.id}" ${i.status==='done'?'checked':''}>
+    <label><input type="checkbox" data-item="${i.id}" ${i.status==='done'?'checked':''} ${pin()?'':'disabled title="Locked - unlock edits to change this"'}>
      <span>${esc(i.label)}${i.evidenceVerified===true?' <span class="verified">· evidence checked live</span>':i.evidenceVerified===false?' <span class="stamp">evidence not live</span>':''}
      ${i.citation?`<span class="rule">Rule: ${esc(i.citation)}</span>`:''}</span></label>
     ${i.status==='done'?'<span class="done">DONE</span>':'<span class="stamp">MISSING</span>'}
-    <button type="button" class="del" data-del="${i.id}" aria-label="Delete checklist item: ${esc(i.label)}">${ICONS.trash}</button>
+    <button type="button" class="del" data-del="${i.id}" ${pin()?'':'disabled'} aria-label="Delete checklist item: ${esc(i.label)}">${ICONS.trash}</button>
    </div>`).join('')
    :'<div class="empty">No checklist items yet. Add the first one below.</div>')+
   `<form id="itemForm" style="margin-top:14px">
     <label for="newItem">Add checklist item</label>
-    <div class="row"><input id="newItem" name="item" autocomplete="off" placeholder="e.g. Demo video under 3 min…">
-    <button class="ghost" type="submit">Add item</button></div>
+    <div class="row"><input id="newItem" name="item" autocomplete="off" placeholder="e.g. Demo video under 3 min…" ${pin()?'':'disabled'}>
+    <button class="ghost" type="submit" ${pin()?'':'disabled'}>Add item</button></div>
+   ${pin()?'':'<p class="hint">Checklist is read-only while locked. Unlock edits (top right) to tick, add or delete items.</p>'}
    </form>
    <div class="row" style="margin-top:12px">
     <button class="ghost" type="button" id="copyBtn">Copy summary</button>
-    <button class="del" type="button" id="delDeadlineBtn" style="width:auto;padding:8px 12px;font-size:14px">Delete deadline</button>
+    <button class="del" type="button" id="delDeadlineBtn" ${pin()?'':'disabled'} style="width:auto;padding:8px 12px;font-size:14px">Delete deadline</button>
    </div>
    <h3>Evidence, checked live</h3><div class="ev">`+
   evBox('github','GitHub',gh,gh.repo?`<div><b>${esc(gh.repo)}</b> · ${gh.public?'public':'private'}</div>${gh.description?`<div>${esc(gh.description)}</div>`:''}${gh.pushedAt?`<div>Last push: ${new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(new Date(gh.pushedAt))} IST</div>`:''}${gh.homepage?`<div>Homepage: ${esc(gh.homepage)}</div>`:''}`:'')+
@@ -360,9 +361,11 @@ async function audit(id){cur=id;
    orr?'<div>Ask answers are phrased by a free model grounded in the ledger; a grounding check falls back to the rule answer.</div>':'<div>Rule-based ledger answers only. Nothing simulated.</div>')+
   '</div>';
  box.querySelectorAll('[data-item]').forEach(cb=>cb.addEventListener('change',async()=>{
-  cb.disabled=true;
-  await j('/api/items/'+cb.dataset.item,{method:'PATCH',headers:{'content-type':'application/json'},
-   body:JSON.stringify({status:cb.checked?'done':'missing'})});
+  const wanted=cb.checked;cb.disabled=true;
+  const r=await j('/api/items/'+cb.dataset.item,{method:'PATCH',headers:{'content-type':'application/json'},
+   body:JSON.stringify({status:wanted?'done':'missing'})}).catch(()=>null);
+  if(!r||r.error||r.ok===false){cb.checked=!wanted;cb.disabled=false;
+   toast('Not saved - the tick was reverted. Unlock edits and try again.');return}
   load()}));
  box.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',async()=>{
   if(!confirm('Delete this checklist item?'))return;
@@ -420,11 +423,12 @@ $('askForm').addEventListener('submit',async e=>{e.preventDefault();
  try{
   const r=await j('/api/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({q})});
   $('ans').textContent=r.answer||'No answer came back. Try again.';
+  btn.disabled=false;btn.textContent='Ask Munshi';
   if(r.brain)$('ansSource').textContent='Brain: '+r.brain+(r.voice?' · Voice: '+r.voice:'');
   let spoke=false;
   const hindiAns=/[\u0900-\u097F]/.test(r.answer||'');
   if(!hindiAns)try{const s=await fetch('/api/speak',{method:'POST',headers:{'content-type':'application/json'},
-    body:JSON.stringify({text:r.answer})});
+    body:JSON.stringify({text:r.answer}),signal:AbortSignal.timeout(8000)});
    if(s.ok){audio=new Audio(URL.createObjectURL(await s.blob()));
     audio.onended=()=>{$('stopBtn').hidden=true};
     $('stopBtn').hidden=false;await audio.play();spoke=true;
@@ -439,11 +443,17 @@ $('micBtn').addEventListener('click',()=>{
  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!R){toast('Voice input is not supported in this browser — type instead.');$('q').focus();return}
  const r=new R();r.lang='hi-IN';
- $('micBtn').textContent='Listening…';$('micBtn').disabled=true;
- r.onresult=e=>{$('q').value=e.results[0][0].transcript;$('askForm').requestSubmit()};
- r.onend=()=>{$('micBtn').textContent='Speak question';$('micBtn').disabled=false};
- r.onerror=()=>{toast('Could not hear that. Type the question instead.')};
- r.start()});
+ const btn=$('micBtn');btn.textContent='Listening… tap again soon if nothing happens';btn.disabled=true;
+ let resetDone=false;
+ const reset=()=>{if(resetDone)return;resetDone=true;clearTimeout(timer);
+  btn.textContent='Speak question';btn.disabled=false};
+ const timer=setTimeout(()=>{try{r.stop()}catch(e){}reset();
+  toast('Listening timed out. Type the question instead.')},12000);
+ r.onresult=e=>{reset();try{r.stop()}catch(err){}
+  $('q').value=e.results[0][0].transcript;$('askForm').requestSubmit()};
+ r.onend=reset;
+ r.onerror=()=>{reset();toast('Could not hear that. Type the question instead.')};
+ try{r.start()}catch(e){reset();toast('Voice input could not start. Type the question instead.')}});
 $('snapBtn').addEventListener('click',async()=>{
  const r=await j('/api/snapshot',{method:'POST'});
  if(r.id)toast('Snapshot #'+r.id+' saved. Now scramble, then undo.')});
